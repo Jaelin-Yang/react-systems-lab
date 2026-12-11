@@ -23,19 +23,19 @@ React Systems Lab 不是后台管理系统，也不是组件库，而是一个**
 
 ## 技术栈
 
-| 领域 | 选择 |
-| --- | --- |
-| UI 框架 | React + TypeScript |
-| 构建工具 | Vite |
-| UI 组件 | Ant Design |
-| 路由 | React Router |
-| HTTP | Axios |
-| 服务端状态 | TanStack Query |
-| 客户端状态 | Zustand |
-| 表单 | React Hook Form + Zod |
-| Mock | MSW |
-| 测试 | Vitest + React Testing Library |
-| 规范 | ESLint + Prettier |
+| 领域       | 选择                           |
+| ---------- | ------------------------------ |
+| UI 框架    | React + TypeScript             |
+| 构建工具   | Vite                           |
+| UI 组件    | Ant Design                     |
+| 路由       | React Router                   |
+| HTTP       | Axios                          |
+| 服务端状态 | TanStack Query                 |
+| 客户端状态 | Zustand                        |
+| 表单       | React Hook Form + Zod          |
+| Mock       | MSW                            |
+| 测试       | Vitest + React Testing Library |
+| 规范       | ESLint + Prettier              |
 
 ## 本地运行
 
