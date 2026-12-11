@@ -1,0 +1,26 @@
+/*
+ * 设计变量（CSS Custom Properties）
+ * 数值来源：PROJECT_PLAN.md 3.1 视觉规范。
+ * 与 src/theme/antdTheme.ts 中的 antd Design Token 一一对应：
+ *   - antd 组件（Button/Card/Typography…）消费 antdTheme；
+ *   - 非 antd 的自定义布局/组件（CSS Modules + Less）消费这里的变量。
+ * 修改色值/尺寸时两处需同步（见 docs 说明，T04 不做自动派生）。
+ */
+:root {
+  /* 颜色 */
+  --color-primary: #2563eb;
+  --color-text: #1f2937;
+  --color-text-secondary: #6b7280;
+  --color-bg-page: #f5f7fa;
+  --color-bg-card: #ffffff;
+  --color-border: #e5e7eb;
+  --color-success: #16a34a;
+  --color-warning: #f59e0b;
+  --color-error: #dc2626;
+
+  /* 尺寸 */
+  --radius-card: 8px;
+  --space-page: 24px;
+  --sidebar-width: 220px;
+  --header-height: 64px;
+}
