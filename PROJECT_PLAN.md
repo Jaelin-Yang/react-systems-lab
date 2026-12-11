@@ -68,15 +68,13 @@
 
 ### 备选名称
 
-名称 仓库名 风格
-
----
-
-React Forge `react-forge` 简洁、有工具箱和构建体系的感觉
-React Scale `react-scale` 强调大型应用、扩展性和性能
-Frontend Foundry `frontend-foundry` 更广义，不局限于 React
-React Architecture Kit `react-architecture-kit` 直接强调架构实践
-React Playground Pro `react-playground-pro` 强调可交互演示
+| 名称                   | 仓库名                   | 风格                           |
+| ---------------------- | ------------------------ | ------------------------------ |
+| React Forge            | `react-forge`            | 简洁、有工具箱和构建体系的感觉 |
+| React Scale            | `react-scale`            | 强调大型应用、扩展性和性能     |
+| Frontend Foundry       | `frontend-foundry`       | 更广义，不局限于 React         |
+| React Architecture Kit | `react-architecture-kit` | 直接强调架构实践               |
+| React Playground Pro   | `react-playground-pro`   | 强调可交互演示                 |
 
 正式创建仓库前，检查 GitHub 仓库名、npm
 包名及相关商标是否冲突。本项目第一版不发布 npm 包，因此不需要为了 npm
@@ -89,28 +87,26 @@ React Playground Pro `react-playground-pro` 强调可交互演示
 采用稳定、主流、彼此兼容的版本。初始化时使用当时稳定版本，并提交
 lockfile；不要在开发过程中无计划地升级依赖。
 
-领域 选择 用途
-
----
-
-UI 框架 React + TypeScript 应用基础
-构建工具 Vite 开发服务器、生产构建
-UI 组件 Ant Design 后台界面基础组件
-样式 CSS Modules + Less 页面和组件样式隔离
-路由 React Router 页面路由和懒加载
-HTTP Axios 统一 HTTP 客户端
-服务端状态 TanStack Query 请求缓存、失效、重试、并发状态
-客户端状态 Zustand 用户偏好、侧边栏、主题等客户端状态
-表单 React Hook Form + Zod 表单状态和运行时校验
-Mock MSW 浏览器和测试环境 API Mock
-图表 ECharts Dashboard 可视化
-虚拟列表 TanStack Virtual 大数据量列表渲染
-单元/组件测试 Vitest + React Testing Library 逻辑和 UI 测试
-浏览器测试 Playwright（后续阶段） 关键用户流程 E2E
-代码规范 ESLint + Prettier 静态检查和格式化
-Git Hooks Husky + lint-staged 提交前质量检查
-CI GitHub Actions 自动检查、测试和构建
-部署 GitHub Pages 或其他静态托管 在线 Demo
+| 领域          | 选择                           | 用途                               |
+| ------------- | ------------------------------ | ---------------------------------- |
+| UI 框架       | React + TypeScript             | 应用基础                           |
+| 构建工具      | Vite                           | 开发服务器、生产构建               |
+| UI 组件       | Ant Design                     | 后台界面基础组件                   |
+| 样式          | CSS Modules + Less             | 页面和组件样式隔离                 |
+| 路由          | React Router                   | 页面路由和懒加载                   |
+| HTTP          | Axios                          | 统一 HTTP 客户端                   |
+| 服务端状态    | TanStack Query                 | 请求缓存、失效、重试、并发状态     |
+| 客户端状态    | Zustand                        | 用户偏好、侧边栏、主题等客户端状态 |
+| 表单          | React Hook Form + Zod          | 表单状态和运行时校验               |
+| Mock          | MSW                            | 浏览器和测试环境 API Mock          |
+| 图表          | ECharts                        | Dashboard 可视化                   |
+| 虚拟列表      | TanStack Virtual               | 大数据量列表渲染                   |
+| 单元/组件测试 | Vitest + React Testing Library | 逻辑和 UI 测试                     |
+| 浏览器测试    | Playwright（后续阶段）         | 关键用户流程 E2E                   |
+| 代码规范      | ESLint + Prettier              | 静态检查和格式化                   |
+| Git Hooks     | Husky + lint-staged            | 提交前质量检查                     |
+| CI            | GitHub Actions                 | 自动检查、测试和构建               |
+| 部署          | GitHub Pages 或其他静态托管    | 在线 Demo                          |
 
 ### 技术边界约定
 
@@ -336,21 +332,19 @@ export interface PageResponse<T> {
 
 ### 5.2 建议 Mock 接口
 
-Method Endpoint 用途
-
----
-
-POST `/api/auth/login` 模拟登录
-GET `/api/auth/me` 当前用户信息
-GET `/api/dashboard/stats` Dashboard 统计
-GET `/api/dashboard/trend` 趋势数据
-GET `/api/users` 用户分页、搜索、筛选
-POST `/api/users` 新增用户
-GET `/api/users/:id` 用户详情
-PUT `/api/users/:id` 编辑用户
-DELETE `/api/users/:id` 删除用户
-GET `/api/products` 商品列表和筛选
-GET `/api/products/:id` 商品详情
+| Method | Endpoint               | 用途                 |
+| ------ | ---------------------- | -------------------- |
+| POST   | `/api/auth/login`      | 模拟登录             |
+| GET    | `/api/auth/me`         | 当前用户信息         |
+| GET    | `/api/dashboard/stats` | Dashboard 统计       |
+| GET    | `/api/dashboard/trend` | 趋势数据             |
+| GET    | `/api/users`           | 用户分页、搜索、筛选 |
+| POST   | `/api/users`           | 新增用户             |
+| GET    | `/api/users/:id`       | 用户详情             |
+| PUT    | `/api/users/:id`       | 编辑用户             |
+| DELETE | `/api/users/:id`       | 删除用户             |
+| GET    | `/api/products`        | 商品列表和筛选       |
+| GET    | `/api/products/:id`    | 商品详情             |
 
 ### 5.3 Mock 场景
 
@@ -796,14 +790,12 @@ docs 建议： - `docs/architecture.md` - `docs/request-layer.md` -
 建议每天投入约 3--4
 小时，按理解和验收进度调整。不要为了赶日期跳过理解和测试。
 
-周期 任务范围 目标
-
----
-
-第 1 周 T00--T10 工程初始化、Mock、Axios、Query
-第 2 周 T11--T20 请求实验、React 架构和业务演示页面
-第 3 周 T21--T25 性能优化和真实测量
-第 4 周 T26--T33 测试、CI、部署和开源文档
+| 周期    | 任务范围 | 目标                               |
+| ------- | -------- | ---------------------------------- |
+| 第 1 周 | T00--T10 | 工程初始化、Mock、Axios、Query     |
+| 第 2 周 | T11--T20 | 请求实验、React 架构和业务演示页面 |
+| 第 3 周 | T21--T25 | 性能优化和真实测量                 |
+| 第 4 周 | T26--T33 | 测试、CI、部署和开源文档           |
 
 这是参考节奏，不是必须在 28
 天内完成的承诺。遇到不理解的工程概念，应先通过小实验弄懂，再让 Agent
