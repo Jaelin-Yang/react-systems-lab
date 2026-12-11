@@ -1,0 +1,34 @@
+// 页面级组件样式（CSS Modules + Less）
+// 职责：只描述本展示区自身的排版/布局；颜色、间距一律引用 tokens.css 的
+// CSS 变量，圆角/分割线等组件视觉由 antd Design Token（theme/antdTheme.ts）提供。
+@page-gutter: var(--space-page);
+
+.page {
+  min-height: 100vh;
+  padding: @page-gutter;
+  background-color: var(--color-bg-page);
+  color: var(--color-text);
+
+  .pageHeader {
+    margin-bottom: @page-gutter;
+
+    .subtitle {
+      color: var(--color-text-secondary);
+    }
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: @page-gutter;
+  }
+
+  // 桌面端优先；窄屏降级为单列（完整布局在 T05 实现）
+  @media (max-width: 480px) {
+    padding: calc(@page-gutter / 2);
+
+    .grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}

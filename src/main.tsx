@@ -1,9 +1,15 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ConfigProvider } from 'antd';
 import App from '@/App';
+import { antdTheme } from '@/theme/antdTheme';
+import '@/styles/tokens.css';
+import '@/styles/global.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ConfigProvider theme={antdTheme}>
+      <App />
+    </ConfigProvider>
   </StrictMode>,
 );
