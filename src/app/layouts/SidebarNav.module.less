@@ -1,0 +1,54 @@
+/* 侧栏主导航容器（spec §3.2）：可滚动，弹性占据 Logo 与底部区之间。 */
+.nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2);
+  overflow-y: auto;
+}
+
+/* 导航项（spec §3.2）：高 40px、圆角 6px、图标 16px + 文字 14px、左内边距 12px。 */
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px; /* 规范硬编码布局尺寸（spec §3.2），非间距刻度 */
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--sidebar-text);
+  font-size: var(--font-size-base);
+  text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease; /* spec §6：过渡 150–200ms */
+}
+
+/* Hover（仅未选中，spec §2.4：蓝底项不叠加更深色）。 */
+.navLink:hover:not([aria-current='page']) {
+  background: var(--sidebar-hover-bg);
+}
+
+/* 选中：蓝底白字（aria-current="page" 由 NavLink 维护）。 */
+.navLink[aria-current='page'] {
+  background: var(--sidebar-selected-bg);
+  color: var(--sidebar-selected-text);
+}
+
+/* 深色面焦点环 #93C5FD（spec §5.3），特异性需盖过全局浅色面焦点环。 */
+.navLink:focus-visible {
+  outline: 2px solid var(--sidebar-focus-ring);
+  outline-offset: 2px;
+}
+
+.navIcon {
+  flex: none;
+  font-size: 16px; /* spec §3.2：图标 16px */
+}
+
+/* 标签不换行（导航项固定 40px），超长省略并由 title 提供完整名称。 */
+.navLabel {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

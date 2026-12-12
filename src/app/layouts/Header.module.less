@@ -17,11 +17,21 @@
   align-items: center;
 }
 
-/* 用户区：头像 32 + 名称 14（spec §3.3）。 */
-.user {
+/* 用户区触发按钮：头像 32 + 名称 14 + 下拉箭头（spec §3.3）。 */
+.userButton {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 150ms ease; /* spec §6：过渡 150–200ms */
+}
+
+.userButton:hover {
+  background: var(--color-bg-page); /* spec §5.3：次按钮 hover 底 #F9FAFB */
 }
 
 .avatar {
@@ -33,6 +43,12 @@
   color: var(--color-text);
   font-size: var(--font-size-base);
   white-space: nowrap;
+}
+
+.userArrow {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
 }
 
 /* Header 水平内边距与主内容一致（spec §3.3：24/16/12 随断点）。 */

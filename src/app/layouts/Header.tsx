@@ -1,20 +1,55 @@
-import { Avatar } from 'antd';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { Avatar, Dropdown, Modal } from 'antd';
+import type { MenuProps } from 'antd';
+import { DownOutlined, InfoCircleOutlined, SettingOutlined } from '@ant-design/icons';
 import styles from './Header.module.less';
 
-/**
- * 顶部 Header（spec §3.3）：64px 白底 sticky，无阴影仅 1px 下边框（global.css 约定）。
- * 左侧汉堡按钮（<768px）与用户下拉在后续步骤接入；桌面左侧留空。
- */
+/** 顶部 Header（spec §3.3）：64px 白底 sticky，无阴影仅 1px 下边框（global.css 约定）。 */
 function Header() {
+  const navigate = useNavigate();
+  const [aboutOpen, setAboutOpen] = useState(false);
+
+  const menuItems: MenuProps['items'] = [
+    { key: 'settings', icon: <SettingOutlined />, label: '系统设置' },
+    { key: 'about', icon: <InfoCircleOutlined />, label: '关于 React Systems Lab' },
+  ];
+
+  const onMenuClick: MenuProps['onClick'] = ({ key }) => {
+    if (key === 'settings') navigate('/settings');
+    if (key === 'about') setAboutOpen(true);
+  };
+
   return (
     <header className={styles.header}>
       <div className={styles.left}>{/* 汉堡按钮（<768px）在 Drawer 步骤接入 */}</div>
-      <div className={styles.user}>
-        <Avatar size={32} className={styles.avatar}>
-          J
-        </Avatar>
-        <span className={styles.userName}>Jalen</span>
-      </div>
+      <Dropdown menu={{ items: menuItems, onClick: onMenuClick }} trigger={['click']}>
+        <button type="button" className={styles.userButton} aria-label="用户菜单">
+          <Avatar size={32} className={styles.avatar}>
+            J
+          </Avatar>
+          <span className={styles.userName}>Jalen</span>
+          <DownOutlined className={styles.userArrow} aria-hidden="true" />
+        </button>
+      </Dropdown>
+      <Modal
+        open={aboutOpen}
+        title="关于 React Systems Lab"
+        footer={null}
+        onCancel={() => setAboutOpen(false)}
+      >
+        <p>React 工程化实践项目（T00–T33），当前版本 v0.0.1。</p>
+        <p>
+          仓库：
+          <a
+            href="https://github.com/Jaelin-Yang/react-systems-lab"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Jaelin-Yang/react-systems-lab
+          </a>
+        </p>
+      </Modal>
     </header>
   );
 }
