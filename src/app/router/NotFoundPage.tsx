@@ -3,8 +3,8 @@ import { Button } from 'antd';
 import styles from './NotFoundPage.module.less';
 
 /**
- * 404 页面（spec §1 sitemap `*` 行）：
- * 未知路由兜底，提供「返回 Dashboard」入口。正式视觉随 UI-02 PageHeader 步骤完善。
+ * 404 页面（spec §1 sitemap `*` 行 / wireframes 404 页）：
+ * 统一 Shell 内的未知路由兜底：提示文案 +「返回 Dashboard」按钮（返回 `/`）。
  */
 function NotFoundPage() {
   const navigate = useNavigate();
