@@ -97,7 +97,10 @@ h6 {
 @media (prefers-reduced-motion: reduce) {
   #root *,
   #root *::before,
-  #root *::after {
+  #root *::after,
+  /* Modal/Drawer/Dropdown/Popover 等 portal 挂在 body 下、不在 #root 内，等价收敛 */
+  body :is(.ant-modal-root, .ant-modal-wrap, .ant-drawer, .ant-dropdown, .ant-popover),
+  body :is(.ant-modal-root, .ant-modal-wrap, .ant-drawer, .ant-dropdown, .ant-popover) * {
     animation-duration: 0.01ms;
     animation-iteration-count: 1;
     transition-duration: 0.01ms;
