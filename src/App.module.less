@@ -1,34 +1,295 @@
-// 页面级组件样式（CSS Modules + Less）
-// 职责：只描述本展示区自身的排版/布局；颜色、间距一律引用 tokens.css 的
-// CSS 变量，圆角/分割线等组件视觉由 antd Design Token（theme/antdTheme.ts）提供。
-@page-gutter: var(--space-5);
+/*
+ * UI-01 Token 样式展示页布局（spec §8 第 6 项）。
+ * 颜色 / 间距 / 圆角 / 阴影全部引用 tokens.css 变量，无硬编码设计值；
+ * 数值仅出现在结构布局（栅格列宽等）与注释里。
+ */
 
 .page {
   min-height: 100vh;
-  padding: @page-gutter;
-  background-color: var(--color-bg-page);
+  padding: var(--space-5);
+  background: var(--color-bg-page);
   color: var(--color-text);
 
-  .pageHeader {
-    margin-bottom: @page-gutter;
+  @media (max-width: 767px) {
+    padding: var(--space-4);
+  }
+}
 
-    .subtitle {
-      color: var(--color-text-secondary);
+.pageHeader {
+  margin-bottom: var(--space-6);
+
+  h2 {
+    margin: 0;
+    color: var(--color-text);
+    font-size: var(--font-size-xl);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+}
+
+.subtitle {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: var(--space-4);
+
+  @media (max-width: 767px) {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+// ── 色板卡片 ──────────────────────────────────────────────
+.swatchGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-3);
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.swatchColor {
+  flex: 0 0 auto;
+  width: var(--space-7);
+  height: var(--space-7);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.swatchMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  code {
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+  }
+
+  span {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+  }
+}
+
+// ── 状态浅底 chips ────────────────────────────────────────
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.statusChip {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+// ── 深色面板 / 侧栏演示 ───────────────────────────────────
+.panelDemo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.panelSuccess {
+  color: var(--panel-success);
+}
+
+.panelWarning {
+  color: var(--panel-warning);
+}
+
+.panelError {
+  color: var(--panel-error);
+}
+
+.panelInfo {
+  color: var(--panel-info);
+}
+
+.panelDim {
+  color: var(--panel-text-dim);
+}
+
+.sidebarDemo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  background: var(--sidebar-bg);
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+}
+
+.sidebarItem {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--sidebar-text-secondary);
+}
+
+.sidebarItemActive {
+  background: var(--sidebar-selected-bg);
+  color: var(--sidebar-selected-text);
+}
+
+// ── 字号刻度 ──────────────────────────────────────────────
+.typeRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+
+  & + .typeRow {
+    border-top: 1px solid var(--border-color-light);
+  }
+}
+
+.typeMeta {
+  flex: 0 0 220px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+.typeSample {
+  color: var(--color-text);
+}
+
+// ── 间距刻度 ──────────────────────────────────────────────
+.spaceRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+}
+
+.spaceMeta {
+  flex: 0 0 160px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+.spaceBar {
+  display: block;
+  max-width: 100%;
+  height: var(--space-3);
+  background: var(--color-primary);
+  border-radius: var(--radius-sm);
+}
+
+.spaceUsage {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+// ── 圆角 / 阴影 / 边框盒子 ───────────────────────────────
+.boxRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
+
+.boxCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.radiusBox,
+.shadowBox,
+.borderBox {
+  display: block;
+  width: var(--space-7);
+  height: var(--space-7);
+}
+
+.radiusBox {
+  background: var(--color-info-bg);
+  border: 1px solid var(--color-primary);
+}
+
+.shadowBox {
+  background: var(--color-bg-card);
+  border: 1px solid var(--border-color);
+}
+
+.borderBox {
+  background: var(--color-bg-card);
+  border: 2px solid var(--border-color);
+}
+
+.boxMeta {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+// ── 交互状态卡 ────────────────────────────────────────────
+.blockGap {
+  display: flex;
+  margin-top: var(--space-4);
+}
+
+/* 用原生 p 而非 antd Paragraph：Paragraph 自带 1em 外边距需 important 声明反制，
+ * 而 AC 要求 src/ 零命中；p 已被 global.css reset 归零，直接给上边距即可。 */
+.note {
+  margin-top: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+// ── 表格选中行 ────────────────────────────────────────────
+// antd Table 生成 .ant-table-tbody > tr.ant-table-row.selectedRow，
+// CSS Modules 的 :global 仅限定这一处类名（选中态 token 见下）。
+.selectedRow {
+  :global(td) {
+    background: var(--blue-50);
+  }
+
+  &:hover {
+    :global(td) {
+      background: var(--blue-50);
     }
   }
+}
 
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: @page-gutter;
-  }
-
-  // 桌面端优先；窄屏降级为单列（完整布局在 T05 实现）
-  @media (max-width: 480px) {
-    padding: calc(@page-gutter / 2);
-
-    .grid {
-      grid-template-columns: 1fr;
-    }
-  }
+.emptyRow {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px dashed var(--border-color-light);
+  border-radius: var(--radius-md);
 }

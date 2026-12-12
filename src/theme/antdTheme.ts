@@ -23,6 +23,7 @@ export const antdTheme: ThemeConfig = {
     colorBgContainer: '#FFFFFF',
     colorBorder: '#E5E7EB',
     // ── 颜色（§2.11 ➕ UI-01 新增）──
+    colorPrimaryHover: '#1D4ED8', // §2.1 blue-700「主色 Hover/Active」+ §5.3 主按钮 Hover；antd 派生 #4F8AF7 不符，显式覆盖（§2.11 表未列，按 §5.3 补）
     colorTextTertiary: '#9CA3AF', // 弱文字（仅 placeholder / 非关键）
     colorBgElevated: '#FFFFFF', // Modal / Dropdown / Popover 背景（不随灰化）
     colorBgSpotlight: '#1F2937', // Tooltip 深色底，白字
@@ -42,6 +43,8 @@ export const antdTheme: ThemeConfig = {
     boxShadowTertiary: '0 1px 2px 0 rgba(15, 23, 42, 0.06)',
   },
   components: {
+    // §5.3 次按钮 Hover 底 = gray-50（antd 默认白底不符；§2.11 表未列，按 §5.3 补）
+    Button: { defaultHoverBg: '#F9FAFB' },
     // ── 弹层圆角 10px（§2.7 / §2.11 ➕）：token 名经 getDesignToken + 样式抽取实测确认 ──
     // Modal：genModalStyle 用 token.borderRadiusLG（modal/style index.js:108/124）
     Modal: { borderRadiusLG: 10 },

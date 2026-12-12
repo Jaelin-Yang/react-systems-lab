@@ -48,6 +48,7 @@ const t = getDesignToken(antdTheme) as Record<string, string | number>;
 assert('borderRadiusLG', t.borderRadiusLG, 8);
 assert('borderRadiusSM', t.borderRadiusSM, 6);
 assert('colorSplit', t.colorSplit, '#E5E7EB');
+assert('colorPrimaryHover（§5.3 主按钮 Hover）', t.colorPrimaryHover, '#1D4ED8');
 
 // ── 2. 弹层圆角：样式抽取实测（组件 token 作用域变量） ──────────
 console.log('== 2. 弹层圆角作用域变量实测 ==');
@@ -81,6 +82,16 @@ assert(
   'Card 圆角走 --ant-border-radius-lg（全局 8px 档）',
   /\.ant-card\{[^}]*border-radius:var\(--ant-border-radius-lg\)/.test(css),
   true,
+);
+assert(
+  '主按钮 Hover --ant-color-primary-hover（§5.3）',
+  css.match(/--ant-color-primary-hover:([^;}]+)/)?.[1]?.trim(),
+  '#1D4ED8',
+);
+assert(
+  '次按钮 Hover 底 --ant-button-default-hover-bg（§5.3）',
+  css.match(/--ant-button-default-hover-bg:([^;}]+)/)?.[1]?.trim(),
+  '#F9FAFB',
 );
 
 // ── 3. tokens.css 与 antd token 同值 ─────────────────────────────

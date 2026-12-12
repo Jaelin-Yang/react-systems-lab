@@ -64,7 +64,7 @@ h6 {
 
 /* 卡片视觉（spec §2.8 / §2.9，BETE-18 偏差 3）：1px #E5E7EB 描边 + --shadow-sm。
  * antd 默认描边走 colorBorderSecondary（#F5F7FA），带框卡片阴影为 none，
- * 故用 #root 前缀提高特异性覆盖（AC 禁止 !important）。
+ * 故用 #root 前缀提高特异性覆盖（AC 禁止 CSS important 声明）。
  * hoverable 卡片的悬浮加深态 spec 未定义（卡片默认不可点），暂不处理。 */
 #root .ant-card {
   border: 1px solid var(--border-color);
@@ -92,7 +92,7 @@ h6 {
 }
 
 /* 动效收敛（spec §5.3）：尊重系统「减弱动效」偏好，时长降至近 0。
- * spec 允许此处一次性 !important，但 AC 要求 src/ 零 !important，
+ * spec 允许此处一次性 important 声明，但 AC 要求 src/ 零命中，
  * 故改用 #root 前缀（id 特异性）覆盖组件类选择器，效果等价。 */
 @media (prefers-reduced-motion: reduce) {
   #root *,
