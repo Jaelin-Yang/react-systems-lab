@@ -57,3 +57,72 @@ h6 {
 #root {
   min-height: 100vh;
 }
+
+/* ─────────────────────────────────────────────────────────────
+ * UI-01 全局规则（spec §8.2 / §8.4）
+ * ───────────────────────────────────────────────────────────── */
+
+/* 卡片视觉（spec §2.8 / §2.9，BETE-18 偏差 3）：1px #E5E7EB 描边 + --shadow-sm。
+ * antd 默认描边走 colorBorderSecondary（#F5F7FA），带框卡片阴影为 none，
+ * 故用 #root 前缀提高特异性覆盖（AC 禁止 CSS important 声明）。
+ * hoverable 卡片的悬浮加深态 spec 未定义（卡片默认不可点），暂不处理。 */
+#root .ant-card {
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 弹层圆角 10px（spec §2.7）：antd 6.7.3 Drawer 面板样式无圆角 token（实测，
+ * 仅关闭按钮用 borderRadiusSM），组件级 token 不生效，走全局规则；
+ * overflow 裁掉内部 .ant-drawer-section 的直角。
+ * 注意：Drawer 挂在 body portal 下，不能加 #root 前缀。 */
+.ant-drawer .ant-drawer-content-wrapper {
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+/* Header（UI-02 落地时遵守，spec §5.3）：无阴影，仅 1px 下缘分割线
+ * （border-bottom: 1px solid var(--border-color)），不要加 box-shadow。 */
+
+/* 焦点环（spec §5.3）：浅色面 2px 主色 + 2px 偏移，仅键盘可见焦点；
+ * 深色面（侧栏 / 日志面板）用 --sidebar-focus-ring（#93C5FD）同规格，
+ * UI-02 在深色容器上覆盖即可。 */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* 动效收敛（spec §5.3）：尊重系统「减弱动效」偏好，时长降至近 0。
+ * spec 允许此处一次性 important 声明，但 AC 要求 src/ 零命中，
+ * 故改用 #root 前缀（id 特异性）覆盖组件类选择器，效果等价。 */
+@media (prefers-reduced-motion: reduce) {
+  #root *,
+  #root *::before,
+  #root *::after,
+  /* Modal/Drawer/Dropdown/Popover 等 portal 挂在 body 下、不在 #root 内，等价收敛 */
+  body :is(.ant-modal-root, .ant-modal-wrap, .ant-drawer, .ant-dropdown, .ant-popover),
+  body :is(.ant-modal-root, .ant-modal-wrap, .ant-drawer, .ant-dropdown, .ant-popover) * {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+  }
+}
+
+/* Skip link（spec §5.3）：每页首个可聚焦元素，默认移出视口，聚焦时显示。 */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: var(--space-2);
+  z-index: 1000;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg-card);
+  color: var(--color-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-base);
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: var(--space-2);
+}
