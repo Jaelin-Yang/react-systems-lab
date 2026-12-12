@@ -45,26 +45,58 @@ npm install
 
 # 启动开发服务器
 npm run dev
-```
 
-> 占位：完整运行步骤将在工程初始化（T02）完成后补充。
+# 生产构建 / 本地预览构建产物
+npm run build
+npm run preview
+
+# 测试（node --test：acceptance + shell-acceptance）
+npm test
+
+# 代码检查 / 类型检查
+npm run lint
+npm run typecheck
+
+# 代码格式化（写入）/ 仅检查
+npm run format
+npx prettier --check .
+```
 
 ## 项目结构
 
 ```text
 react-systems-lab/
-├── src/               # 应用源码
-├── docs/              # 架构与技术决策文档
-├── tests/             # 测试（后续阶段）
-├── .github/workflows/ # CI（后续阶段）
+├── src/
+│   ├── app/           # 应用壳层：布局（ShellLayout / Sidebar / Header）与路由
+│   ├── features/      # 页面（dashboard / users / products / playground / settings）
+│   ├── components/    # 跨页面共享组件
+│   ├── hooks/         # 通用 hooks
+│   ├── styles/        # 全局样式与设计 token（tokens.css / global.css）
+│   └── theme/         # Ant Design 主题配置
+├── docs/              # UI 设计规范、线框与参考图
+├── tests/             # 测试（node --test）
 ├── PROJECT_PLAN.md    # 完整执行计划（T00–T33）
 └── CONTRIBUTING.md    # 贡献与协作约定
 ```
 
+## 应用 Shell 与路由
+
+五个页面共用统一应用壳层（`src/app/layouts/`）：固定 Sidebar（展开 220px / 折叠 64px，窄屏 <768px 收为 Drawer 导航）+ sticky Header（64px）+ 主内容区；未知路由有统一 404 页面。路由定义见 `src/app/router/index.tsx`，页面均为 `React.lazy` 分包：
+
+| 路径          | 页面                   | 状态                                |
+| ------------- | ---------------------- | ----------------------------------- |
+| `/`           | Dashboard              | 占位容器（内容由 UI-04 实现）       |
+| `/users`      | 用户管理               | 占位容器（UI-05）                   |
+| `/products`   | 商品管理               | 占位容器（UI-06）                   |
+| `/playground` | Engineering Playground | 占位容器（UI-07）                   |
+| `/settings`   | 系统设置               | 占位容器（UI-08）                   |
+| `*`           | 404 页面               | 已实现                              |
+| `/tokens`     | 设计 Token 展示页      | 已实现（开发预览，不挂在 Shell 内） |
+
 ## 文档
 
 - [执行计划](./PROJECT_PLAN.md) — 分阶段任务、验收标准与架构约定
-- `docs/` — 架构说明、技术决策记录（逐步补充）
+- `docs/` — UI 设计规范（`ui-design-spec.md`）、页面线框与参考图
 
 ## Roadmap
 
