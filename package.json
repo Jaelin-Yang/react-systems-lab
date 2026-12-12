@@ -6,7 +6,7 @@
   "description": "Practical engineering patterns for scalable React applications",
   "scripts": {
     "dev": "vite",
-    "test": "node --test tests/",
+    "test": "node --experimental-test-module-mocks --import ./tests/helpers/register.mjs --test tests/",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
