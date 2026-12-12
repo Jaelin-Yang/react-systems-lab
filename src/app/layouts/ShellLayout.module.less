@@ -1,0 +1,38 @@
+/* 应用 Shell（spec §3.1）：Sidebar 固定左侧，Body 让位并承载 sticky Header 与主内容。 */
+.shell {
+  /* 当前侧栏占位宽度：展开 220px；移动隐藏（0）；折叠态在折叠步骤收窄为 64px。 */
+  --sidebar-current-width: var(--sidebar-width);
+
+  min-height: 100vh;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin-left: var(--sidebar-current-width);
+  background: var(--color-bg-page);
+}
+
+/* 主内容区：不设 max-width（spec §3.1），水平内边距 24/16/12 随断点（spec §3.4）。 */
+.main {
+  flex: 1;
+  padding: var(--space-5);
+  background: var(--color-bg-page);
+}
+
+@media (max-width: 1199px) {
+  .main {
+    padding-inline: var(--space-4);
+  }
+}
+
+@media (max-width: 767px) {
+  .shell {
+    --sidebar-current-width: 0px;
+  }
+
+  .main {
+    padding-inline: var(--space-3);
+  }
+}

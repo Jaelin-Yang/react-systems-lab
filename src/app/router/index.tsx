@@ -1,12 +1,13 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import ShellLayout from '@/app/layouts/ShellLayout';
 import RouteFallback from '@/app/router/RouteFallback';
 
 /**
  * 路由骨架（UI-02 / T05）：
- * - 5 条一级路由 + 404，均为 React.lazy 分包（T21 在此之上完善代码分割）；
- * - `/tokens` 为 UI-01 Token 样式展示页（开发预览入口，独立于应用 Shell）；
- * - Shell 布局（Sidebar/Header/Outlet）在后续提交接入。
+ * - 5 条一级路由 + 404 共用 Shell 布局（Sidebar/Header/Outlet）；
+ * - 均为 React.lazy 分包（T21 在此之上完善代码分割）；
+ * - `/tokens` 为 UI-01 Token 样式展示页（开发预览入口，独立于应用 Shell）。
  */
 function lazyPage(loader: () => Promise<{ default: ComponentType }>) {
   const Page = lazy(loader);
@@ -18,13 +19,21 @@ function lazyPage(loader: () => Promise<{ default: ComponentType }>) {
 }
 
 const router: ReturnType<typeof createBrowserRouter> = createBrowserRouter([
-  { path: '/', element: lazyPage(() => import('@/features/dashboard/DashboardPage')) },
-  { path: '/users', element: lazyPage(() => import('@/features/users/UsersPage')) },
-  { path: '/products', element: lazyPage(() => import('@/features/products/ProductsPage')) },
-  { path: '/playground', element: lazyPage(() => import('@/features/playground/PlaygroundPage')) },
-  { path: '/settings', element: lazyPage(() => import('@/features/settings/SettingsPage')) },
+  {
+    element: <ShellLayout />,
+    children: [
+      { path: '/', element: lazyPage(() => import('@/features/dashboard/DashboardPage')) },
+      { path: '/users', element: lazyPage(() => import('@/features/users/UsersPage')) },
+      { path: '/products', element: lazyPage(() => import('@/features/products/ProductsPage')) },
+      {
+        path: '/playground',
+        element: lazyPage(() => import('@/features/playground/PlaygroundPage')),
+      },
+      { path: '/settings', element: lazyPage(() => import('@/features/settings/SettingsPage')) },
+      { path: '*', element: lazyPage(() => import('@/app/router/NotFoundPage')) },
+    ],
+  },
   { path: '/tokens', element: lazyPage(() => import('@/App')) },
-  { path: '*', element: lazyPage(() => import('@/app/router/NotFoundPage')) },
 ] satisfies RouteObject[]);
 
 export default router;

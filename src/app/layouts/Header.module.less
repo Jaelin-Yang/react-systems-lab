@@ -1,0 +1,54 @@
+/* 顶部 Header（spec §3.3）：64px、白底、sticky、仅 1px 下边框（无阴影，global.css 约定）。 */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10; /* spec §3.1：自定义 sticky 元素 z-index 10–99 */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-height);
+  padding-inline: var(--space-5);
+  background: var(--color-bg-card);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.left {
+  display: flex;
+  align-items: center;
+}
+
+/* 用户区：头像 32 + 名称 14（spec §3.3）。 */
+.user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.avatar {
+  flex: none;
+  background: var(--color-primary);
+}
+
+.userName {
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  white-space: nowrap;
+}
+
+/* Header 水平内边距与主内容一致（spec §3.3：24/16/12 随断点）。 */
+@media (max-width: 1199px) {
+  .header {
+    padding-inline: var(--space-4);
+  }
+}
+
+@media (max-width: 767px) {
+  .header {
+    padding-inline: var(--space-3);
+  }
+
+  /* 移动端只留头像（spec §3.3 / §4.2） */
+  .userName {
+    display: none;
+  }
+}

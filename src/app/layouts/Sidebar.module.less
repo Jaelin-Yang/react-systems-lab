@@ -1,0 +1,58 @@
+/* 侧栏（spec §3.2）：固定左侧 220px navy 面板，滚动时独立于主内容。 */
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-current-width, var(--sidebar-width));
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
+}
+
+/* Logo 区：64px，与 Header 等高（spec §3.1），下缘分割线（spec §2.4）。 */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--header-height);
+  padding-inline: var(--space-3);
+  border-bottom: 1px solid var(--sidebar-border);
+  overflow: hidden;
+}
+
+.logoIcon {
+  flex: none;
+  color: var(--sidebar-text);
+  font-size: var(--font-size-md);
+}
+
+.logoText {
+  color: var(--sidebar-selected-text); /* spec §2.4 Logo 文字白色 */
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2);
+  overflow-y: auto;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  height: var(--header-height);
+  padding-inline: var(--space-3);
+  border-top: 1px solid var(--sidebar-border);
+}
+
+.version {
+  color: var(--sidebar-text-secondary);
+  font-size: var(--font-size-xs);
+  font-family: var(--font-family-mono);
+}
