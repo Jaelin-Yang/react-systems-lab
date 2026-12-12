@@ -50,7 +50,8 @@ export const antdTheme: ThemeConfig = {
     // Popover：内容容器用 borderRadiusLG（popover/style index.js:66）
     Popover: { borderRadiusLG: 10 },
     // Drawer：antd 6.7.3 面板样式无圆角 token（仅关闭按钮 borderRadiusSM），
-    // 此处保持类型占位无渲染效果；面板圆角走全局 .ant-drawer-content 规则（见 global.css）。
+    // 此处保持类型占位无渲染效果；面板圆角走全局 .ant-drawer-content-wrapper
+    // 规则（见 global.css）。
     Drawer: { borderRadiusLG: 10 },
   },
 };
