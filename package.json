@@ -6,6 +6,7 @@
   "description": "Practical engineering patterns for scalable React applications",
   "scripts": {
     "dev": "vite",
+    "test": "node --test tests/",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
