@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 import { Drawer } from 'antd';
 import Header from '@/app/layouts/Header';
 import Sidebar from '@/app/layouts/Sidebar';
+import PageErrorBoundary from '@/components/PageErrorBoundary/PageErrorBoundary';
 import { QUERY_MOBILE, QUERY_TABLET, useMediaQuery } from '@/hooks/useMediaQuery';
 import styles from './ShellLayout.module.less';
 
@@ -51,7 +52,10 @@ function ShellLayout() {
       <div className={styles.body}>
         <Header navOpen={drawerOpen} onOpenNav={() => setDrawerOpen(true)} />
         <main id="main" tabIndex={-1} className={styles.main}>
-          <Outlet />
+          {/* 路由级错误隔离（AC-9）：单页渲染异常兜底为 ErrorState，不拖垮整个 Shell。 */}
+          <PageErrorBoundary>
+            <Outlet />
+          </PageErrorBoundary>
         </main>
       </div>
       <Drawer

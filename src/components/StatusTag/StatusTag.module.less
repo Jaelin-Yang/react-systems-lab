@@ -1,0 +1,15 @@
+/* 状态标签（spec §2.2）：圆点 + 文案同行；双类名提高特异性压过 antd 默认布局。 */
+.statusTag.statusTag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 圆点取 currentColor（随语义色变化），spec §2.2「antd Tag + 圆点（dot）」。 */
+.dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: currentColor;
+  border-radius: 50%;
+}

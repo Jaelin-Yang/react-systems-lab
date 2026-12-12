@@ -1,0 +1,37 @@
+/* 空状态（spec §5.2）：垂直居中、留白充足。 */
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-7) var(--space-4);
+  text-align: center;
+}
+
+/* 图标 48px #D1D5DB（spec §5.2 明确尺寸与色值）。 */
+.icon {
+  color: var(--gray-300);
+  font-size: 48px;
+  line-height: 1;
+}
+
+/* 标题：16px / 600（spec §5.2）。 */
+.title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+/* 原因与下一步指引：14px 次要色（spec §5.2）。 */
+.reason {
+  max-width: 36em;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+  line-height: 1.6;
+}
+
+.action {
+  margin-top: var(--space-2);
+}
