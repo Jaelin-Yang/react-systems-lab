@@ -1,0 +1,60 @@
+/* 页头（spec §3.5）：与主内容同宽，下边距 16px。 */
+.pageHeader {
+  margin-bottom: var(--space-4);
+}
+
+/* 标题行：左侧标题组 + 右侧操作区，基线对齐（spec §3.5「同一基线」）。 */
+.headline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.titleGroup {
+  min-width: 0;
+}
+
+/* 标题：20px / 600 / #1F2937（--color-text，spec §3.5）。 */
+.title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* 描述：14px 次要色，一行省略（spec §3.5），完整文本由 title 属性提供。 */
+.description {
+  margin: var(--space-1) 0 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* <768px：操作区换行到标题下方、按钮满宽（spec §4.2）。 */
+@media (max-width: 767px) {
+  .headline {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions > * {
+    width: 100%;
+  }
+}
