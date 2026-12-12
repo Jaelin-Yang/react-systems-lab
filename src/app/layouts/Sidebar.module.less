@@ -1,11 +1,10 @@
-/* 侧栏（spec §3.2）：固定左侧 220px navy 面板，滚动时独立于主内容。 */
+/* 侧栏（spec §3.2）：navy 面板，宽度与高度由 Shell 槽位 / Drawer 决定。 */
 .sidebar {
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 20;
   display: flex;
   flex-direction: column;
-  width: var(--sidebar-current-width, var(--sidebar-width));
+  width: 100%;
+  /* 槽位内高度由 inset 拉伸；Drawer 内 body 无定高，用视口高兜底 */
+  min-height: 100vh;
   background: var(--sidebar-bg);
   border-right: 1px solid var(--sidebar-border);
 }
@@ -37,13 +36,62 @@
 .footer {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   height: var(--header-height);
   padding-inline: var(--space-3);
   border-top: 1px solid var(--sidebar-border);
+}
+
+/* 折叠按钮：32×32 触控尺寸（spec §3.2 底部区）。 */
+.collapseBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--sidebar-text);
+  font-size: var(--font-size-base);
+  cursor: pointer;
+  transition: background-color 150ms ease; /* spec §6：过渡 150–200ms */
+}
+
+.collapseBtn:hover {
+  background: var(--sidebar-hover-bg);
+}
+
+/* 深色面焦点环（spec §5.3），特异性盖过全局浅色面焦点环。 */
+.collapseBtn:focus-visible {
+  outline: 2px solid var(--sidebar-focus-ring);
+  outline-offset: 2px;
 }
 
 .version {
   color: var(--sidebar-text-secondary);
   font-size: var(--font-size-xs);
   font-family: var(--font-family-mono);
+  white-space: nowrap;
+}
+
+/* ── 折叠态（spec §2.4 / §3.2）：仅图标栏，隐藏文字。 ── */
+.collapsed .logo {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.collapsed .logoText {
+  display: none;
+}
+
+.collapsed .footer {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.collapsed .version {
+  display: none;
 }

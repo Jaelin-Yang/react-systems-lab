@@ -17,6 +17,35 @@
   align-items: center;
 }
 
+/* 汉堡按钮（spec §3.3）：32×32，仅 <768px 显示。 */
+.hamburger {
+  position: relative;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+  transition: background-color 150ms ease; /* spec §6：过渡 150–200ms */
+}
+
+.hamburger:hover {
+  background: var(--color-bg-page);
+}
+
+/* 命中区扩到 36×36（spec §4.2 触控 ≥36，视觉尺寸仍为 §3.3 的 32×32）。 */
+.hamburger::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+
 /* 用户区触发按钮：头像 32 + 名称 14 + 下拉箭头（spec §3.3）。 */
 .userButton {
   display: flex;
@@ -61,6 +90,10 @@
 @media (max-width: 767px) {
   .header {
     padding-inline: var(--space-3);
+  }
+
+  .hamburger {
+    display: inline-flex;
   }
 
   /* 移动端只留头像（spec §3.3 / §4.2） */

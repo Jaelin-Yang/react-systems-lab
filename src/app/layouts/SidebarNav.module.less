@@ -52,3 +52,9 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* 折叠态（spec §2.4）：导航项仅显示图标（居中），文字不渲染，由 Tooltip 承载名称。 */
+.collapsed .navLink {
+  justify-content: center;
+  padding-inline: 0;
+}

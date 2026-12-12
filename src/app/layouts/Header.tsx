@@ -2,11 +2,17 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Avatar, Dropdown, Modal } from 'antd';
 import type { MenuProps } from 'antd';
-import { DownOutlined, InfoCircleOutlined, SettingOutlined } from '@ant-design/icons';
+import { DownOutlined, InfoCircleOutlined, MenuOutlined, SettingOutlined } from '@ant-design/icons';
 import styles from './Header.module.less';
 
+interface HeaderProps {
+  /** 抽屉是否打开（汉堡按钮 aria-expanded）。 */
+  navOpen: boolean;
+  onOpenNav: () => void;
+}
+
 /** 顶部 Header（spec §3.3）：64px 白底 sticky，无阴影仅 1px 下边框（global.css 约定）。 */
-function Header() {
+function Header({ navOpen, onOpenNav }: HeaderProps) {
   const navigate = useNavigate();
   const [aboutOpen, setAboutOpen] = useState(false);
 
@@ -22,7 +28,17 @@ function Header() {
 
   return (
     <header className={styles.header}>
-      <div className={styles.left}>{/* 汉堡按钮（<768px）在 Drawer 步骤接入 */}</div>
+      <div className={styles.left}>
+        <button
+          type="button"
+          className={styles.hamburger}
+          aria-label="打开导航"
+          aria-expanded={navOpen}
+          onClick={onOpenNav}
+        >
+          <MenuOutlined aria-hidden="true" />
+        </button>
+      </div>
       <Dropdown menu={{ items: menuItems, onClick: onMenuClick }} trigger={['click']}>
         <button type="button" className={styles.userButton} aria-label="用户菜单">
           <Avatar size={32} className={styles.avatar}>
