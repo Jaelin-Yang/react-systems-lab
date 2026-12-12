@@ -50,7 +50,7 @@ npm run dev
 npm run build
 npm run preview
 
-# 测试（node --test：acceptance + shell-acceptance）
+# 测试（node --test：组件 / 集成 / acceptance，覆盖 tests/ 全目录）
 npm test
 
 # 代码检查 / 类型检查
@@ -69,7 +69,7 @@ react-systems-lab/
 ├── src/
 │   ├── app/           # 应用壳层：布局（ShellLayout / Sidebar / Header）与路由
 │   ├── features/      # 页面（dashboard / users / products / playground / settings）
-│   ├── components/    # 跨页面共享组件
+│   ├── components/    # 跨页面共享组件（9 个，见下「共享组件」）
 │   ├── hooks/         # 通用 hooks
 │   ├── styles/        # 全局样式与设计 token（tokens.css / global.css）
 │   └── theme/         # Ant Design 主题配置
@@ -92,6 +92,62 @@ react-systems-lab/
 | `/settings`   | 系统设置               | 占位容器（UI-08）                   |
 | `*`           | 404 页面               | 已实现                              |
 | `/tokens`     | 设计 Token 展示页      | 已实现（开发预览，不挂在 Shell 内） |
+
+## 共享组件
+
+五个页面共用的 UI 模式与状态组件位于 `src/components/`（规格依据 `docs/ui-design-spec.md` §5，每组件带显式 `XxxProps` 类型与组件测试 `tests/components/*.test.mjs`）。组件不依赖任何页面 / 业务 Feature，仅可引用共享层（如 `@/hooks/useMediaQuery`）。
+
+| 组件                | 用途                                                                                               | 主要 Props                                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `PageHeader`        | 页头：页面**唯一 h1** + 描述 + 操作区（主操作在前）                                                | `title`、`description?`、`actions?`                                                                                         |
+| `PageLoading`       | 加载态：`page`（首屏骨架 Skeleton）/ `inline`（局部刷新 Spin，不整页闪烁）                         | `variant?: 'page' \| 'inline'`、`label?`                                                                                    |
+| `EmptyState`        | 空态：图标 + 标题 + 原因说明 + 下一步操作入口                                                      | `title`、`reason?`、`action?`、`icon?`                                                                                      |
+| `ErrorState`        | 错误态：人话摘要 + 可折叠技术细节 + **重试按钮恒在**（`role="alert"`）                             | `title`、`description?`、`detail?`、`onRetry`（必填）                                                                       |
+| `PageErrorBoundary` | 路由级错误边界：子树渲染抛错时隔离当前路由，兜底 `ErrorState` + 重试                               | `children`、`fallback?`                                                                                                     |
+| `StatusTag`         | 状态标签：spec §2.2 语义色映射（`statusTone.ts` 集中管理），必带文字                               | `tone: 'success' \| 'warning' \| 'error' \| 'info' \| 'default'`、`children: string`                                        |
+| `ConfirmDialog`     | 危险操作确认框：默认焦点在取消；提交中确认 loading 且关闭入口禁用；失败在框内报错**不关闭**        | `open`、`title`、`description?`、`confirmText?`、`cancelText?`、`danger?`、`submitting?`、`error?`、`onConfirm`、`onCancel` |
+| `FilterToolbar`     | 筛选工具条：[控件…][搜索][重置] ……「共 N 条」（`aria-live` 播报）                                  | `children`、`onSearch?`、`onReset?`、`total?`                                                                               |
+| `DetailDrawer`      | 详情抽屉：标题 + 状态 Tag + 两列描述列表 + 底部（关闭 / 编辑）；桌面 480px / 平板 420px / 移动全宽 | `open`、`title`、`status?`、`items: DetailItem[]`（`{ label, value }`）、`onClose`、`onEdit?`                               |
+
+**接入方式**：
+
+- 通过路径别名默认导出引入：`import PageHeader from '@/components/PageHeader/PageHeader';`（`@/*` → `src/*`）。
+- 页面状态选型：首屏加载用 `PageLoading variant="page"`，局部刷新用 `variant="inline"`；无数据用 `EmptyState`（必给原因 + 操作）；请求失败用 `ErrorState`（`onRetry` 必填）。
+- 每页标题区由 `PageHeader` 产生唯一 `h1`，页面内不要再写自己的 `h1`。
+- `ShellLayout` 已用 `PageErrorBoundary` 包住路由 `Outlet`，页面无需自建错误边界。
+- 状态色一律经 `StatusTag` 的 `tone` 映射，页面不得散写状态色值。
+
+**接入示例**（可运行，摘自 `src/features/users/UsersPage.tsx`）：
+
+```tsx
+import { Button, Card, message } from 'antd';
+import EmptyState from '@/components/EmptyState/EmptyState';
+import PageHeader from '@/components/PageHeader/PageHeader';
+
+function UsersPage() {
+  return (
+    <>
+      <PageHeader title="用户管理" description="管理系统用户账号与权限状态" />
+      <Card>
+        <EmptyState
+          title="暂无用户"
+          reason="系统中还没有任何用户，可先创建第一个用户账号。"
+          action={
+            <Button
+              type="primary"
+              onClick={() => message.info('占位页面：新建用户表单由 UI-05 实现')}
+            >
+              新建用户
+            </Button>
+          }
+        />
+      </Card>
+    </>
+  );
+}
+```
+
+更多组件级用法见 `tests/components/*.test.mjs`；接入集成测试见 `tests/integration/pageStates.test.mjs`。
 
 ## 文档
 
