@@ -1,0 +1,33 @@
+/* 筛选控件宽度（spec §3.4：搜索 240、筛选 160；<768px 满宽纵排）。 */
+.control {
+  width: 240px;
+}
+
+.controlSelect {
+  width: 160px;
+}
+
+/* 表格卡 chrome：与骨架/错误态共用，加载切换不跳动（AC-1）。 */
+.tableCard {
+  background: var(--color-bg-card);
+}
+
+/* 变更播报区：视觉隐藏、读屏可达（spec §6 aria-live="polite"）。 */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 767px) {
+  .control,
+  .controlSelect {
+    width: 100%;
+  }
+}
