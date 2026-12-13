@@ -1,7 +1,7 @@
 /**
  * BETE-22 / UI-03 AC-9：占位页面接入共享状态组件 + Shell 路由级错误隔离。
  *  - 每页唯一 h1（AC-8）；
- *  - UsersPage 加载骨架 / ProductsPage 错误态 / PlaygroundPage 加载态至少各一处；
+ *  - UsersPage / ProductsPage 加载骨架、PlaygroundPage 加载态至少各一处；
  *  - ShellLayout 以 PageErrorBoundary 包裹 Outlet（行为见 PageErrorBoundary
  *    组件测试；此处以 mock 标记断言接线，SSR 不触发 error boundary）。
  */
@@ -29,14 +29,14 @@ test('UsersPage：唯一 h1 + 首屏骨架（role=status + 播报）', () => {
   assert.match(html, /ant-btn-primary/, '新增用户应为主按钮');
 });
 
-test('ProductsPage：唯一 h1 + 错误态（人话标题 + 技术细节 + 重试）', () => {
+test('ProductsPage：唯一 h1 + 首屏骨架（role=status + 播报）', () => {
+  // UI-06 落地后，占位错误态由真实列表流程取代：SSR 首屏为列表骨架，
+  // 就绪/空态/错误分支由 tests/integration/products.test.mjs 覆盖。
   const html = renderToString(createElement(ProductsPage));
   assert.equal(countH1(html), 1, '应有且仅有一个 h1');
-  assert.match(html, /role="alert"/, '错误态应有 role="alert"');
-  assert.ok(html.includes('商品列表加载失败'), '错误态标题缺失');
-  assert.ok(html.includes('GET /api/products'), '错误详情缺失');
-  assert.ok(html.includes('重 试') || html.includes('重试'), '重试按钮缺失');
-  assert.match(html, /ant-btn-primary/, '重试应为主按钮');
+  assert.match(html, /role="status"/, '加载态应有 role="status"');
+  assert.ok(html.includes('商品列表加载中'), '骨架播报缺失');
+  assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
 });
 
 test('PlaygroundPage：唯一 h1 + 加载态（Skeleton + role=status）', () => {

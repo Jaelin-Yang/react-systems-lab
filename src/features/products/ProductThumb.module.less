@@ -1,0 +1,45 @@
+/* 商品缩略图：图片与失败占位同尺寸（行内 40×40），失败不改行高（spec §4.3）。 */
+.thumb,
+.placeholder {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+}
+
+.thumb {
+  object-fit: cover;
+}
+
+.placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gray-100);
+  color: var(--gray-400);
+  font-size: 18px;
+}
+
+/* Drawer 内 160×160 大图（wireframe §3）。 */
+.thumbLg,
+.placeholderLg {
+  display: block;
+  flex: none;
+  width: 160px;
+  height: 160px;
+  border-radius: var(--radius-md);
+}
+
+.thumbLg {
+  object-fit: cover;
+}
+
+.placeholderLg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gray-100);
+  color: var(--gray-400);
+  font-size: 40px;
+}

@@ -1,0 +1,59 @@
+/* 对比区高度策略（spec §4.3，issue 风险项）：
+   CSS 变量 --virtual-h 由客户端按「视口高 − scroller 顶部文档位置 − 底部留白」写入；
+   回退 calc(100vh - 360px) 覆盖 SSR / 首帧，min-height 320px 兜底防任何断点塌陷。 */
+.scroller {
+  height: var(--virtual-h, calc(100vh - 360px));
+  min-height: 320px;
+  overflow: auto;
+  padding-bottom: var(--space-5);
+  background: var(--color-bg-card);
+}
+
+/* 表头 sticky 吸顶：与行同一滚动容器、同一网格模板（VIRTUAL_GRID 内联注入），
+   横向滚动同轨移动，防表头错位。 */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-card);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.headCell {
+  white-space: nowrap;
+}
+
+/* 全高占位（total × 56px）：滚动条比例真实；窗口绝对定位覆盖其上。 */
+.canvas {
+  position: relative;
+}
+
+.window {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+.row {
+  display: grid;
+  gap: var(--space-3);
+  align-items: center;
+  height: 56px;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--gray-50);
+}

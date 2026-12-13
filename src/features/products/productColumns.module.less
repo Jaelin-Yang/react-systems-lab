@@ -1,0 +1,50 @@
+/* 商品单元格排布（spec §4.2 行高/对齐统一；数字列 tabular-nums）。 */
+.name {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mergedCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mergedCell .name {
+  min-width: 0;
+}
+
+.category {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.price,
+.stock {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.actionRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+/* <768px：详情触控目标 ≥36×36（spec §4.2）。 */
+@media (max-width: 767px) {
+  .actionBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
