@@ -1,0 +1,35 @@
+/* 趋势徽标（spec §5.2）：12px，字形 + 百分比同行。 */
+.trendBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 语义色（spec §5.2：上升/下降的涨跌颜色按指标由父级传入）。 */
+.success {
+  color: var(--color-success);
+}
+
+.error {
+  color: var(--color-error);
+}
+
+.default {
+  color: var(--color-default);
+}
+
+/* 读屏方向词：视觉隐藏但可播报，避免仅靠 ▲/▼ 字形传达方向。 */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
