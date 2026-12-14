@@ -16,6 +16,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QaBrowser, openShellPage, waitFor } from '../helpers/cdp-client.mjs';
@@ -93,6 +94,19 @@ const GEOMETRY_EXPR = `(() => {
     unnamedInNav: inNav.length,
     unnamedOutsideNav: outsideNav.length,
     unnamedSample: outsideNav.slice(0, 3).map((el) => el.outerHTML.slice(0, 120)),
+  };
+})()`;
+
+/** Dashboard 计算样式：统计卡网格轨道数 + 图表容器高度（getComputedStyle 解析后实测）。 */
+const DASHBOARD_GEOM_EXPR = `(() => {
+  const grid = document.querySelector('[class*="statGrid"]');
+  const chart = document.querySelector('[class*="chartArea"]');
+  const tracks = grid
+    ? getComputedStyle(grid).gridTemplateColumns.split(/\\s+/).filter((t) => t.endsWith('px'))
+    : [];
+  return {
+    statCols: tracks.length,
+    chartHeight: chart ? Math.round(Number.parseFloat(getComputedStyle(chart).height)) : 0,
   };
 })()`;
 
@@ -212,6 +226,10 @@ describe('UI-08 五页多视口回归（headless Chrome + CDP）', () => {
   before(async () => {
     // --bypass-lock：Vite 8 的 vite:command-lock 禁止同项目并发 dev server，
     // 与 shell-acceptance（5273/5274）并行跑时会让后启动的进程直接退出。
+    assert.ok(
+      existsSync(join(root, 'node_modules', '.bin', 'vite')),
+      'vite 可执行文件缺失（先 npm ci）',
+    );
     devServer = spawn(
       join(root, 'node_modules', '.bin', 'vite'),
       ['--port', '5275', '--strictPort', '--bypass-lock'],
@@ -268,15 +286,40 @@ describe('UI-08 五页多视口回归（headless Chrome + CDP）', () => {
           );
           if (vp.aside === 64) {
             // 已知项（UI-02 SidebarNav 范围，非 UI-08 改动面）：折叠侧栏仅渲染图标，
-            // 文字名靠 Hover Tooltip，无 aria-label → 记录进 docs/ui-review 待 tech-lead 裁决。
-            t.diagnostic(
-              `${path} @ ${name} 折叠侧栏导航无文字名（已知项）：unnamedInNav=${metrics.unnamedInNav}`,
+            // 文字名靠 Hover Tooltip，无 aria-label → 文档在案 5 项
+            // （docs/ui-review/README「已知项 1」unnamedInNav=5），固定计数断言防回归。
+            assert.equal(
+              metrics.unnamedInNav,
+              5,
+              `${path} @ ${name} 折叠侧栏导航无文字名应为已知 5 项，实测 ${metrics.unnamedInNav}`,
             );
           } else {
             assert.equal(
               metrics.unnamedCount,
               0,
               `${path} @ ${name} 可见交互元素均有可访问名称，缺失：${JSON.stringify(metrics.unnamedSample)}`,
+            );
+          }
+
+          if (path === '/') {
+            // 统计卡网格 4/2/1 + 图表容器 320/280/240（spec §4.3）：getComputedStyle
+            // 实测，替代 dashboard.test.mjs 原先的源码/less 字符串断言（打回 minor 11）。
+            await waitFor(
+              () => session.evaluate(`document.querySelector('[class*="chartArea"]') !== null`),
+              { label: `${path} @ ${name} 趋势图容器就绪` },
+            );
+            const dash = await session.evaluate(DASHBOARD_GEOM_EXPR);
+            const expectCols = vp.width >= 1200 ? 4 : vp.width >= 768 ? 2 : 1;
+            const expectHeight = vp.width >= 1200 ? 320 : vp.width >= 768 ? 280 : 240;
+            assert.equal(
+              dash.statCols,
+              expectCols,
+              `${path} @ ${name} 统计卡网格应 ${expectCols} 列，实测 ${dash.statCols}`,
+            );
+            // 高度容差 ±4px：全局 border-box 下 getComputedStyle 的 height 取内容高（320−2×1px 边框）。
+            assert.ok(
+              Math.abs(dash.chartHeight - expectHeight) <= 4,
+              `${path} @ ${name} 图表容器高度应 ${expectHeight}px，实测 ${dash.chartHeight}px`,
             );
           }
 
@@ -359,6 +402,14 @@ describe('UI-08 五页多视口回归（headless Chrome + CDP）', () => {
             `[...document.querySelectorAll('.ant-message')].some((el) => el.textContent.includes('已应用'))`,
           ),
         { label: 'message「已应用」' },
+      );
+      // aria-live 播报带时间戳（打回 minor 11：内容随每次变更变化，读屏才会重播）。
+      assert.ok(
+        await session.evaluate(
+          `[...document.querySelectorAll('[aria-live="polite"]')].some((el) =>
+            /^已应用 \\d{2}:\\d{2}:\\d{2}/.test(el.textContent.trim()))`,
+        ),
+        '主题切换后 aria-live 应播报「已应用 HH:mm:ss」',
       );
       const themeState = await session.evaluate(`(() => ({
         stored: localStorage.getItem('rsl:theme-mode'),
@@ -455,6 +506,14 @@ describe('UI-08 五页多视口回归（headless Chrome + CDP）', () => {
             `[...document.querySelectorAll('.ant-message')].some((el) => el.textContent.includes('已恢复默认'))`,
           ),
         { label: 'message「已恢复默认」' },
+      );
+      // aria-live 播报带时间戳（打回 minor 11：内容随每次变更变化，读屏才会重播）。
+      assert.ok(
+        await session.evaluate(
+          `[...document.querySelectorAll('[aria-live="polite"]')].some((el) =>
+            /^已恢复默认 \\d{2}:\\d{2}:\\d{2}/.test(el.textContent.trim()))`,
+        ),
+        '恢复默认后 aria-live 应播报「已恢复默认 HH:mm:ss」',
       );
       // antd Modal 关闭后节点仍在 DOM（仅隐藏），且有退场动画——按可见性判定。
       await waitFor(

@@ -56,7 +56,7 @@
 
 ## 结果摘要（2026-12-14）
 
-- `npm test`：**136 / 136 通过**（含 AC-7 lint / typecheck / prettier / vite build、
+- `npm test`：**150 / 150 通过**（含 AC-7 lint / typecheck / prettier / vite build、
   AC-9 `!important` 零命中门禁）；
 - 30 个 路由×视口 组合 `scrollWidth == innerWidth`（无横向溢出）；
 - 五页 × 六视口 h1 唯一且文案正确；

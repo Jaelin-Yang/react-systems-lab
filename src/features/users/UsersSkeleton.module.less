@@ -7,13 +7,9 @@
 
 .head {
   display: grid;
-  /* 列宽按桌面比例（200/230/90/100/170/40）用 fr + min 0 分配：
-     固定 px 列合计 ≈850px（含 gap），在 768–~870px 视口的容器
-     （≈620px）装不下会把 document 撑出横向滚动（实测 981px）；
-     fr 按可用宽度等比收缩，宽屏（可用 ≥830px）时与原 px 值一致。 */
-  grid-template-columns:
-    minmax(0, 200fr) minmax(0, 230fr) minmax(0, 90fr) minmax(0, 100fr) minmax(0, 170fr)
-    minmax(0, 40fr);
+  /* 网格模板由 UsersSkeleton 内联注入（与 buildUserColumns 列宽同源，
+     操作列 190fr，加载完成切表格不跳列）；fr + minmax(0) 让轨道按可用
+     宽度等比收缩，窄容器不把 document 撑出横向滚动。 */
   gap: var(--space-3);
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--color-border);
@@ -40,12 +36,9 @@
   padding: var(--space-2) 0;
 }
 
-/* <768px：与移动 3 列策略一致（用户名/状态/操作）。 */
+/* <768px：与移动 3 列策略一致（用户名/状态/操作）——
+   轨道模板内联注入（1fr 100px 150px），这里只降列隐藏次要表头。 */
 @media (max-width: 767px) {
-  .head {
-    grid-template-columns: 1fr 100px 150px;
-  }
-
   .headCell:nth-child(2),
   .headCell:nth-child(3),
   .headCell:nth-child(5) {

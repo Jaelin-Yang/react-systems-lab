@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { message } from 'antd';
 import DashboardView from './DashboardView';
 import { DEMO_ACTIVITIES, DEMO_STATES } from './placeholderData';
@@ -37,30 +37,56 @@ function DashboardPage() {
   const [trendState, setTrendState] = useState<TrendState>(DEMO_STATES.trend);
   const [activityExpanded, setActivityExpanded] = useState(false);
 
+  // 局部 loading 定时器句柄：重入时先清旧定时器，卸载时统一清理（防 setState on unmounted）。
+  const refreshTimerRef = useRef<number | null>(null);
+  const chartTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     const timer = setTimeout(() => setStatus('ready'), INITIAL_LOAD_MS);
     return () => clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current !== null) window.clearTimeout(refreshTimerRef.current);
+      if (chartTimerRef.current !== null) window.clearTimeout(chartTimerRef.current);
+    };
+  }, []);
+
   const handleRefresh = useCallback(() => {
+    if (refreshTimerRef.current !== null) window.clearTimeout(refreshTimerRef.current);
     setRefreshing(true);
-    setTimeout(() => {
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = null;
+      const now = formatTimestamp(new Date());
       setRefreshing(false);
-      setUpdatedAt(formatTimestamp(new Date()));
-      setAnnouncement('数据已刷新');
+      setUpdatedAt(now);
+      // 播报携带变化的时间戳，避免 aria-live 内容恒定时读屏不重播。
+      setAnnouncement(`数据已刷新 ${now}`);
       message.success('数据已刷新');
     }, REFRESH_MS);
   }, []);
 
-  const handleRangeChange = useCallback((next: TrendRange) => {
-    setRange(next);
-    setChartLoading(true);
-    setTimeout(() => setChartLoading(false), CHART_LOAD_MS);
-  }, []);
+  const handleRangeChange = useCallback(
+    (next: TrendRange) => {
+      // 图表加载中忽略新的范围切换：防止叠加定时器提前关掉 loading。
+      if (chartLoading) return;
+      setRange(next);
+      setChartLoading(true);
+      if (chartTimerRef.current !== null) window.clearTimeout(chartTimerRef.current);
+      chartTimerRef.current = window.setTimeout(() => {
+        chartTimerRef.current = null;
+        setChartLoading(false);
+      }, CHART_LOAD_MS);
+    },
+    [chartLoading],
+  );
 
   const handleRetryTrend = useCallback(() => {
+    if (chartTimerRef.current !== null) window.clearTimeout(chartTimerRef.current);
     setChartLoading(true);
-    setTimeout(() => {
+    chartTimerRef.current = window.setTimeout(() => {
+      chartTimerRef.current = null;
       setChartLoading(false);
       setTrendState('ready');
     }, CHART_LOAD_MS);

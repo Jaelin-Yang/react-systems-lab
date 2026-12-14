@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Button, Card, Input, Segmented, Select, Table } from 'antd';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import ErrorState from '@/components/ErrorState/ErrorState';
@@ -73,7 +74,9 @@ function ProductsView({
 }: ProductsViewProps) {
   const isMobile = useMediaQuery(QUERY_MOBILE);
 
-  const columns = buildProductColumns({ isMobile, actions: { onDetail } });
+  // 列构造按 isMobile/操作列引用缓存：避免每次渲染重建列数组导致 Table 重挂。
+  const actions = useMemo(() => ({ onDetail }), [onDetail]);
+  const columns = useMemo(() => buildProductColumns({ isMobile, actions }), [isMobile, actions]);
 
   const emptyState = hasFilters ? (
     <EmptyState
@@ -159,7 +162,6 @@ function ProductsView({
             dataSource={products}
             scroll={{ x: true }}
             locale={{ emptyText: emptyState }}
-            onRow={(product) => ({ onClick: () => onDetail(product) })}
             pagination={{
               current: page,
               pageSize,

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Button, Card, Input, Select, Table } from 'antd';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import ErrorState from '@/components/ErrorState/ErrorState';
@@ -78,11 +79,12 @@ function UsersView({
 }: UsersViewProps) {
   const isMobile = useMediaQuery(QUERY_MOBILE);
 
-  const columns = buildUserColumns({
-    isMobile,
-    sortOrder,
-    actions: { onDetail, onEdit, onDelete },
-  });
+  // 列构造按 isMobile/排序/操作列引用缓存：避免每次渲染重建列数组导致 Table 重挂。
+  const actions = useMemo(() => ({ onDetail, onEdit, onDelete }), [onDetail, onEdit, onDelete]);
+  const columns = useMemo(
+    () => buildUserColumns({ isMobile, sortOrder, actions }),
+    [isMobile, sortOrder, actions],
+  );
 
   const emptyText = hasFilters ? (
     <EmptyState
@@ -149,7 +151,7 @@ function UsersView({
 
       <Card className={styles.tableCard}>
         {status === 'loading' ? (
-          <UsersSkeleton />
+          <UsersSkeleton isMobile={isMobile} />
         ) : listError ? (
           <ErrorState title="用户列表加载失败" detail={listError} onRetry={onRetryList} />
         ) : (

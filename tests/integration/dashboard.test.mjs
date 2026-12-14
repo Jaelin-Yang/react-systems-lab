@@ -4,7 +4,7 @@
  *  - 状态分支：首屏骨架 / 趋势空态 / 趋势错误态（仅图表区替换）/ 活动空态；
  *  - 刷新：主按钮 loading + aria-live 播报；
  *  - AC-6：页面级演示数据明确标记，features 不 import mock 文件；
- *  - 响应式预留（4/2/1 网格、图表 320/280/240）走源码级断言。
+ *  - 响应式预留（4/2/1 网格、图表 320/280/240）走 ui-regression 浏览器计算样式实测。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -160,24 +160,5 @@ test('AC-6: 页面级演示数据明确标记，features/dashboard 不 import mo
   assert.match(data, /非接口返回/, '演示数据文件缺少「非接口返回」标记');
 });
 
-test('AC-1: 图表容器按断点预留 320/280/240，统计卡网格 4/2/1（源码级）', () => {
-  const chartLess = readFileSync(
-    new URL('../../src/features/dashboard/TrendChartCard.module.less', import.meta.url),
-    'utf8',
-  );
-  assert.match(chartLess, /height:\s*320px/, '桌面图表高度应为 320px');
-  assert.match(chartLess, /@media \(max-width: 1199px\)[\s\S]*?height:\s*280px/, '平板应为 280px');
-  assert.match(chartLess, /@media \(max-width: 767px\)[\s\S]*?height:\s*240px/, '移动应为 240px');
-
-  const viewLess = readFileSync(
-    new URL('../../src/features/dashboard/DashboardView.module.less', import.meta.url),
-    'utf8',
-  );
-  assert.match(viewLess, /grid-template-columns:\s*repeat\(4, 1fr\)/, '桌面应为 4 列');
-  assert.match(viewLess, /@media \(max-width: 1199px\)[\s\S]*?repeat\(2, 1fr\)/, '平板应为 2 列');
-  assert.match(
-    viewLess,
-    /@media \(max-width: 767px\)[\s\S]*?grid-template-columns:\s*1fr/,
-    '移动应为 1 列',
-  );
-});
+// 响应式预留（统计卡网格 4/2/1、图表容器 320/280/240）不再做源码/less 字符串断言：
+// 走 ui-regression.test.mjs 六视口浏览器计算样式实测（getComputedStyle 解析后断言）。

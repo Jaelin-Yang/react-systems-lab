@@ -15,7 +15,12 @@ import PlaygroundView from './PlaygroundView';
 function PlaygroundPage() {
   const [activeKey, setActiveKey] = useState<ExperimentKey>('concurrency');
   const [runs, setRuns] = useState<Record<ExperimentKey, ExperimentRunState>>(createInitialRuns);
-  const [announcement, setAnnouncement] = useState('');
+  /** 播报按实验键隔离：后台实验的运行结束播报不串到当前 Tab（aria-live 按 key 各自更新）。 */
+  const [announcements, setAnnouncements] = useState<Record<ExperimentKey, string>>(() => {
+    const initial = {} as Record<ExperimentKey, string>;
+    for (const def of EXPERIMENTS) initial[def.key] = '';
+    return initial;
+  });
 
   /** 每个实验的定时器句柄（停止 / 重置 / 卸载统一清理）。 */
   const timersRef = useRef<Partial<Record<ExperimentKey, number[]>>>({});
@@ -32,6 +37,10 @@ function PlaygroundPage() {
     }
   }, []);
 
+  const announce = useCallback((key: ExperimentKey, text: string) => {
+    setAnnouncements((prev) => ({ ...prev, [key]: text }));
+  }, []);
+
   // 卸载只清理定时器（无 setState，符合 set-state-in-effect 规则）。
   useEffect(
     () => () => {
@@ -42,11 +51,14 @@ function PlaygroundPage() {
     [clearTimers],
   );
 
-  const handleTabChange = useCallback((key: ExperimentKey) => {
-    setActiveKey(key);
-    const def = EXPERIMENTS.find((item) => item.key === key);
-    setAnnouncement(`已切换到 ${def?.label ?? key} 实验`);
-  }, []);
+  const handleTabChange = useCallback(
+    (key: ExperimentKey) => {
+      setActiveKey(key);
+      const def = EXPERIMENTS.find((item) => item.key === key);
+      announce(key, `已切换到 ${def?.label ?? key} 实验`);
+    },
+    [announce],
+  );
 
   const handleParamChange = useCallback(
     (paramKey: string, value: number) => {
@@ -79,6 +91,8 @@ function PlaygroundPage() {
       [key]: {
         ...prev[key],
         status: 'running',
+        // 参数快照进 runParams：结果区按本次运行的参数渲染，运行后改参数不动已产生的结果。
+        runParams: { ...params },
         metrics: null,
         timeline: [],
         logs: [
@@ -90,7 +104,7 @@ function PlaygroundPage() {
         ],
       },
     }));
-    setAnnouncement(`${def.label} 开始运行`);
+    announce(key, `${def.label} 开始运行`);
 
     const hooks: SimulateHooks = {
       log: (level, message) => {
@@ -115,7 +129,7 @@ function PlaygroundPage() {
         if (stale()) return;
         clearTimers(key);
         setRuns((prev) => ({ ...prev, [key]: { ...prev[key], status: outcome } }));
-        setAnnouncement(`${def.label} 运行结束：${summary}`);
+        announce(key, `${def.label} 运行结束：${summary}`);
       },
       schedule: (fn, ms) => {
         if (stale()) return;
@@ -128,7 +142,7 @@ function PlaygroundPage() {
     };
 
     SIMULATORS[key](params, hooks);
-  }, [activeKey, runs, clearTimers]);
+  }, [activeKey, runs, clearTimers, announce]);
 
   const handleStop = useCallback(() => {
     const key = activeKey;
@@ -152,8 +166,8 @@ function PlaygroundPage() {
         ],
       },
     }));
-    setAnnouncement(`${def?.label ?? key} 已停止`);
-  }, [activeKey, runs, clearTimers]);
+    announce(key, `${def?.label ?? key} 已停止`);
+  }, [activeKey, runs, clearTimers, announce]);
 
   const handleReset = useCallback(() => {
     const key = activeKey;
@@ -165,16 +179,16 @@ function PlaygroundPage() {
       ...prev,
       [key]: { ...prev[key], status: 'idle', metrics: null, timeline: [], logs: [] },
     }));
-    setAnnouncement(`${def?.label ?? key} 已重置：结果与日志清空`);
-  }, [activeKey, clearTimers]);
+    announce(key, `${def?.label ?? key} 已重置：结果与日志清空`);
+  }, [activeKey, clearTimers, announce]);
 
   const handleClearLogs = useCallback(() => {
     setRuns((prev) => ({
       ...prev,
       [activeKey]: { ...prev[activeKey], logs: [] },
     }));
-    setAnnouncement('日志已清空');
-  }, [activeKey]);
+    announce(activeKey, '日志已清空');
+  }, [activeKey, announce]);
 
   return (
     <PlaygroundView
@@ -186,7 +200,7 @@ function PlaygroundPage() {
       onStop={handleStop}
       onReset={handleReset}
       onClearLogs={handleClearLogs}
-      announcement={announcement}
+      announcement={announcements[activeKey] ?? ''}
     />
   );
 }

@@ -164,8 +164,8 @@ test('AC-5: 每次变更 message「已应用」+ 恢复默认「已恢复默认�
     /message\.success\(\{\s*content:\s*'已恢复默认',\s*duration:\s*2\s*\}\)/,
     '恢复默认应 message「已恢复默认」',
   );
-  assert.ok(page.includes("setAnnouncement('已应用')"), 'aria-live 播报「已应用」缺失');
-  assert.ok(page.includes("setAnnouncement('已恢复默认')"), 'aria-live 播报「已恢复默认」缺失');
+  // aria-live 播报的时间戳前缀（已应用 HH:mm:ss / 已恢复默认 HH:mm:ss）不再做源码断言：
+  // 走 ui-regression.test.mjs 的浏览器行为实测（切换主题 / 恢复默认后正则实测内容变化）。
   assert.ok(page.includes('ConfirmDialog'), '恢复默认应经 ConfirmDialog 二次确认');
   assert.ok(page.includes('resetPrefs()'), '确认后应调用 resetPrefs');
 

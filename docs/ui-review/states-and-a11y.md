@@ -1,7 +1,7 @@
 # 状态覆盖与可访问性实测（Loading / Empty / Error / Success + a11y）
 
 - **日期**：2026-12-14
-- **来源**：`npm test`（136/136 通过）内以下套件的真实用例名与 CDP 实测数值——
+- **来源**：`npm test`（150/150 通过）内以下套件的真实用例名与 CDP 实测数值——
   `tests/integration/{dashboard,users,products,playground,settings,ui-regression}.test.mjs`、
   `tests/shell-acceptance.test.mjs`。
 
@@ -117,4 +117,4 @@ CDP `Emulation.setEmulatedMedia({features:[{name:'prefers-reduced-motion',value:
 - `AC-9: grep -rn "!important" src/ 零命中`
 - `AC-7: npm run lint 通过` / `AC-7: npm run typecheck 通过` /
   `AC-7: npx prettier --check . 通过` / `AC-7: vite build 通过`
-- `npm test`：136 tests / 136 pass / 0 fail
+- `npm test`：150 tests / 150 pass / 0 fail

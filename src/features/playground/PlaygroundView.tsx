@@ -63,14 +63,20 @@ function PlaygroundView({
       </p>
     ) : null;
 
+  // 图片栅格按 runParams（运行开始时的参数快照）渲染：运行后改参数不改变已产生的结果。
   const imageGrid =
     activeKey === 'image' && run.status !== 'idle' ? (
       <div className={styles.imageGrid}>
-        {Array.from({ length: run.params.normalCount }, (_, index) => (
+        {Array.from({ length: run.runParams.normalCount }, (_, index) => (
           <ExperimentImage key={`n${index}`} kind="normal" label={`正常图片 #${index + 1}`} />
         ))}
-        <ExperimentImage key="slow" kind="slow" label="慢加载图片" delayMs={run.params.slowDelay} />
-        {Array.from({ length: run.params.brokenCount }, (_, index) => (
+        <ExperimentImage
+          key="slow"
+          kind="slow"
+          label="慢加载图片"
+          delayMs={run.runParams.slowDelay}
+        />
+        {Array.from({ length: run.runParams.brokenCount }, (_, index) => (
           <ExperimentImage key={`b${index}`} kind="broken" label={`失效图片 #${index + 1}`} />
         ))}
       </div>
