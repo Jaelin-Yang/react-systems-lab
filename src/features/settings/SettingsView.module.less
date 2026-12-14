@@ -1,0 +1,245 @@
+/* 系统设置页布局（wireframe §5 / spec §4.3）：
+ * ≥1200px 双栏（左表单 / 右预览），平板起单栏、预览置底（DOM 顺序保证）。 */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.cardTitle {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+/* ── 表单卡：外观 / 布局分组 ─────────────────────────────────── */
+.group + .group {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-color-light);
+}
+
+.groupTitle {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.field + .field {
+  margin-top: var(--space-4);
+}
+
+/* 字段行：控件右置，行高 ≥36（触控基线，spec §4.2）。 */
+.fieldHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 36px;
+}
+
+.label {
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+/* 单选组：允许换行，选项间距沿刻度。 */
+.field :global(.ant-radio-group) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+/* 「规划中」标签与深色文字同行。 */
+.planTag {
+  margin-inline-start: var(--space-2);
+}
+
+.densitySelect {
+  min-width: 120px;
+}
+
+/* 状态行：卡内底部分割 + 12px 次级。 */
+.status {
+  margin: var(--space-5) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-color-light);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+/* ── 效果预览卡 ──────────────────────────────────────────────── */
+.previewList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.previewItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.previewHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.previewLabel {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.previewValue {
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+}
+
+/* 迷你侧栏示意：48 展开 / 16 折叠，随左侧 Switch 即时变化。 */
+.miniShell {
+  display: flex;
+  height: 72px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-page);
+}
+
+.miniSidebar {
+  flex: none;
+  width: 48px;
+  background: var(--sidebar-bg);
+  transition: width 0.2s ease;
+}
+
+.miniSidebarCollapsed {
+  width: 16px;
+}
+
+.miniMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+
+.miniHeader {
+  height: 8px;
+  background: var(--gray-200);
+  border-radius: var(--radius-sm);
+}
+
+.miniLine {
+  height: 6px;
+  background: var(--gray-200);
+  border-radius: var(--radius-sm);
+}
+
+.miniLineShort {
+  width: 60%;
+}
+
+/* 密度示意行：data-density 决定行高（紧凑 4 / 默认 8 / 宽松 12）。 */
+.densityDemo {
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-card);
+}
+
+.densityRow {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  transition: padding 0.2s ease;
+}
+
+.densityRow + .densityRow {
+  border-top: 1px solid var(--border-color-light);
+}
+
+.densityDemo[data-density='compact'] .densityRow {
+  padding: var(--space-1) var(--space-3);
+}
+
+.densityDemo[data-density='cozy'] .densityRow {
+  padding: var(--space-3);
+}
+
+/* ── 底部持久化说明（12px 次级，wireframe §5） ──────────────── */
+.footerNote {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+/* 视觉隐藏、读屏可达（spec §6 aria-live）。 */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 平板起单栏，预览卡置底（wireframe §5 窄屏）。 */
+@media (max-width: 1199px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 窄屏：触控区域 ≥36px（wireframe §5；spec §4.2）。 */
+@media (max-width: 767px) {
+  .field :global(.ant-radio-wrapper) {
+    min-height: 36px;
+    align-items: center;
+  }
+
+  /* Switch 本体 22~28px：用伪元素扩展命中区到 ≥36，不改变视觉尺寸。 */
+  .field :global(.ant-switch) {
+    position: relative;
+  }
+
+  .field :global(.ant-switch)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    min-width: 36px;
+    min-height: 36px;
+    transform: translate(-50%, -50%);
+  }
+
+  .field :global(.ant-select),
+  .field :global(.ant-select .ant-select-selector) {
+    min-height: 36px;
+  }
+}
