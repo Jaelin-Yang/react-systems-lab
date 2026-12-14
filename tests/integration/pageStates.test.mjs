@@ -1,7 +1,8 @@
 /**
  * BETE-22 / UI-03 AC-9：占位页面接入共享状态组件 + Shell 路由级错误隔离。
  *  - 每页唯一 h1（AC-8）；
- *  - UsersPage / ProductsPage 加载骨架、PlaygroundPage 加载态至少各一处；
+ *  - UsersPage / ProductsPage 加载骨架至少各一处；
+ *  - PlaygroundPage（UI-07 落地）为真实实验工作区首屏，分支见 playground.test.mjs；
  *  - ShellLayout 以 PageErrorBoundary 包裹 Outlet（行为见 PageErrorBoundary
  *    组件测试；此处以 mock 标记断言接线，SSR 不触发 error boundary）。
  */
@@ -39,11 +40,14 @@ test('ProductsPage：唯一 h1 + 首屏骨架（role=status + 播报）', () => 
   assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
 });
 
-test('PlaygroundPage：唯一 h1 + 加载态（Skeleton + role=status）', () => {
+test('PlaygroundPage：唯一 h1 + 实验 Tabs + 空结果占位', () => {
+  // UI-07 落地后，占位加载态由真实实验工作区取代：SSR 首屏为 7 个实验 Tab +
+  // 空结果占位，运行/完成/失败等分支由 tests/integration/playground.test.mjs 覆盖。
   const html = renderToString(createElement(PlaygroundPage));
   assert.equal(countH1(html), 1, '应有且仅有一个 h1');
-  assert.match(html, /role="status"/, '加载态应有 role="status"');
-  assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
+  assert.match(html, /role="status"/, '应有 role="status" 播报区');
+  assert.equal((html.match(/role="tab"/g) ?? []).length, 7, '应有 7 个实验 Tab');
+  assert.ok(html.includes('点击运行开始实验'), '空结果占位缺失');
 });
 
 test('ShellLayout：PageErrorBoundary 包裹 Outlet，路由内容渲染在 main 内', async () => {
