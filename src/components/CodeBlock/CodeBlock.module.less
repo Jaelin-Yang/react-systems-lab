@@ -1,0 +1,137 @@
+/* 深色代码 / 日志面板（spec §5.2 CodeBlock / ResultPanel 深色色板 §2.3）。 */
+.codeBlock {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.title {
+  color: var(--panel-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.copyBtn {
+  padding: var(--space-1) var(--space-2);
+  color: var(--panel-text-dim);
+  font-size: var(--font-size-xs);
+  background: transparent;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--panel-text);
+    border-color: var(--panel-text-dim);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--blue-500);
+    outline-offset: 1px;
+  }
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow: auto;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.line {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  color: var(--panel-text);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm); /* 等宽 13px（spec §5.2） */
+  line-height: 1.6;
+}
+
+.time {
+  flex-shrink: 0;
+  color: var(--panel-text-dim);
+}
+
+/* 级别前缀列：文字前缀 + 语义色（不以颜色为唯一提示）。 */
+.level {
+  flex-shrink: 0;
+  min-width: 48px;
+  font-weight: 600;
+}
+
+.levelInfo {
+  color: var(--panel-text-dim);
+}
+
+.levelOk {
+  color: var(--panel-success);
+}
+
+.levelWarn {
+  color: var(--panel-warning);
+}
+
+.levelError {
+  color: var(--panel-error);
+}
+
+.levelRetry {
+  color: var(--panel-info);
+}
+
+.message {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.content {
+  margin: 0;
+  color: var(--panel-text);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.empty {
+  margin: 0;
+  color: var(--panel-text-dim);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 767px) {
+  .body {
+    padding: var(--space-3);
+  }
+}

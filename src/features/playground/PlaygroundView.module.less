@@ -1,0 +1,210 @@
+/* Engineering Playground（wireframe §4 / spec §4.2）。 */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+.tabs {
+  margin-bottom: var(--space-4);
+}
+
+/* 工作区：内容宽 ≥900px 双栏（控制 300px + 结果自适应），视口约 ≥1024px 并排。 */
+.workspace {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  margin-bottom: var(--space-4);
+}
+
+/* 内容宽不足（平板及以下）自动堆叠，控制区在前（spec §4.2）。 */
+@media (max-width: 1023px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.controlPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.intro,
+.conclusion {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.paramCard {
+  padding: var(--space-4);
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.paramTitle {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.paramField {
+  margin-bottom: var(--space-3);
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.paramLabel {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.paramInput {
+  width: 100%;
+}
+
+.paramHint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+/* 操作区：桌面横排；移动满宽纵排（线框「窄屏」/ spec §4.3）。 */
+.actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+@media (max-width: 767px) {
+  .actions {
+    flex-direction: column;
+  }
+}
+
+.resultArea {
+  min-width: 0;
+}
+
+.logCard {
+  margin-bottom: var(--space-4);
+}
+
+/* 清空按钮：与 CodeBlock 复制按钮同款深色幽灵样式。 */
+.clearBtn {
+  padding: var(--space-1) var(--space-2);
+  color: var(--panel-text-dim);
+  font-size: var(--font-size-xs);
+  background: transparent;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--panel-text);
+    border-color: var(--panel-text-dim);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--blue-500);
+    outline-offset: 1px;
+  }
+}
+
+.paragraph {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+
+  & + & {
+    margin-top: var(--space-2);
+  }
+}
+
+/* 失败提示：深色面板内用 panel-error（ErrorState 为浅色文本，不入深色面板）。 */
+.failNote {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-3);
+  color: var(--panel-error);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  border-left: 2px solid var(--panel-error);
+}
+
+/* 结果时间线：圆点 + 状态词（文字必现，不以颜色为唯一提示）。 */
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timelineItem {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  color: var(--panel-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.timelineDot {
+  flex-shrink: 0;
+  align-self: center;
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--panel-text-dim);
+  border-radius: 50%;
+
+  &[data-tone='success'] {
+    background: var(--panel-success);
+  }
+
+  &[data-tone='warning'] {
+    background: var(--panel-warning);
+  }
+
+  &[data-tone='error'] {
+    background: var(--panel-error);
+  }
+
+  &[data-tone='info'] {
+    background: var(--panel-info);
+  }
+
+  &[data-tone='default'] {
+    background: var(--panel-text-dim);
+  }
+}
+
+/* 图片实验栅格（固定高度框，防占位切换抖动）。 */
+.imageGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
