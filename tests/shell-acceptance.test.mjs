@@ -171,7 +171,9 @@ test('AC-9: grep -rn "!important" src/ 零命中', () => {
 test('AC-4: dev server 下刷新子路由返回 SPA index.html', { timeout: 120_000 }, async () => {
   const viteBin = join(root, 'node_modules', '.bin', 'vite');
   assert.ok(existsSync(viteBin), 'vite 可执行文件缺失（先 npm ci）');
-  const devServer = spawn(viteBin, ['--port', '5273', '--strictPort'], {
+  // --bypass-lock：Vite 8 的 vite:command-lock 禁止同项目并发 dev server，
+  // 与 ui-regression（5275）等并行套件同时跑时会让本进程直接退出。
+  const devServer = spawn(viteBin, ['--port', '5273', '--strictPort', '--bypass-lock'], {
     cwd: root,
     stdio: 'ignore',
   });
@@ -234,9 +236,10 @@ describe('浏览器实测（headless Chrome + CDP）', () => {
 
   before(async () => {
     // 与 AC-4 的 5273 独立，互不影响；用例间不共享服务器生命周期责任。
+    // --bypass-lock 同 AC-4：允许与其他套件（ui-regression 5275）的 dev server 并存。
     devServer = spawn(
       join(root, 'node_modules', '.bin', 'vite'),
-      ['--port', '5274', '--strictPort'],
+      ['--port', '5274', '--strictPort', '--bypass-lock'],
       { cwd: root, stdio: 'ignore' },
     );
     await waitFor(
