@@ -140,7 +140,7 @@ describe('UI-07 Playground 浏览器行为实测（headless Chrome + CDP）', ()
   let devServer = null;
 
   before(async () => {
-    // 与 shell-acceptance（5273/5274）、products-browser（5275）独立，端口不冲突。
+    // 端口 5276：5273/5274（shell-acceptance）、5275（ui-regression）、5277（products-browser）已被占用。
     assert.ok(
       existsSync(join(root, 'node_modules', '.bin', 'vite')),
       'vite 可执行文件缺失（先 npm ci）',

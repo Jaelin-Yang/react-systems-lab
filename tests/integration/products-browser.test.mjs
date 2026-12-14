@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { QaBrowser, VIEWPORTS, openShellPage, waitFor } from '../helpers/cdp-client.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const BASE_URL = 'http://127.0.0.1:5275';
+const BASE_URL = 'http://127.0.0.1:5277';
 
 const VIRTUAL_TABLE = '[role="table"][aria-label="商品列表（虚拟滚动）"]';
 
@@ -126,14 +126,14 @@ describe('UI-06 商品管理 浏览器行为实测（headless Chrome + CDP）', 
   let devServer = null;
 
   before(async () => {
-    // 与 shell-acceptance 的 5273/5274 独立，端口不冲突。
+    // 端口 5277：5273/5274（shell-acceptance）、5275（ui-regression）、5276（playground-browser）已被占用。
     assert.ok(
       existsSync(join(root, 'node_modules', '.bin', 'vite')),
       'vite 可执行文件缺失（先 npm ci）',
     );
     devServer = spawn(
       join(root, 'node_modules', '.bin', 'vite'),
-      ['--port', '5275', '--strictPort', '--bypass-lock'],
+      ['--port', '5277', '--strictPort', '--bypass-lock'],
       { cwd: root, stdio: 'ignore' },
     );
     await waitFor(
@@ -141,7 +141,7 @@ describe('UI-06 商品管理 浏览器行为实测（headless Chrome + CDP）', 
         const res = await globalThis.fetch(`${BASE_URL}/`).catch(() => null);
         return Boolean(res && res.ok);
       },
-      { timeoutMs: 60_000, label: 'vite dev (5275) 就绪' },
+      { timeoutMs: 60_000, label: 'vite dev (5277) 就绪' },
     );
     browser = await QaBrowser.launch();
     session = browser.session;
@@ -153,7 +153,7 @@ describe('UI-06 商品管理 浏览器行为实测（headless Chrome + CDP）', 
       devServer.kill('SIGTERM');
       await waitFor(() => devServer.exitCode !== null, {
         timeoutMs: 5_000,
-        label: 'vite dev (5275) 退出',
+        label: 'vite dev (5277) 退出',
       }).catch(() => devServer.kill('SIGKILL'));
     }
   });
