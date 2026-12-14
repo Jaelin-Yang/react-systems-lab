@@ -317,4 +317,61 @@ describe('UI-07 Playground 浏览器行为实测（headless Chrome + CDP）', ()
       assert.equal(await statusBadge(session), '已停止', '清空日志不应改变实验状态');
     },
   );
+
+  test(
+    'AC-4: 运行中切走 → 他 Tab 未运行 → 切回仍在跑（状态隔离，行为实测）',
+    { timeout: 120_000 },
+    async () => {
+      await openShellPage(session, BASE_URL, '/playground', VIEWPORTS.desktop1440);
+      await waitPlaygroundReady(session);
+
+      // 拉长运行时长（40 × 500ms / 并发 3 ≈ 7s），保证切 Tab 期间仍在跑。
+      await setParam(session, 'param-concurrency-requests', 40);
+      await setParam(session, 'param-concurrency-delay', 500);
+
+      await clickElement(session, buttonFinder('运行'));
+      await waitFor(async () => (await statusBadge(session)) === '运行中', {
+        label: '徽标：运行中',
+      });
+
+      // 运行中切到另一实验：应显示自己的「未运行」空态，不泄漏并发实验的运行中。
+      await clickElement(session, tabFinder('请求去重'));
+      await waitFor(async () => (await announcement(session)).includes('已切换到 请求去重'), {
+        label: '播报：切换到请求去重',
+      });
+      assert.equal(await statusBadge(session), '未运行', '请求去重应为自己的未运行态');
+      assert.ok(
+        await session.evaluate(`document.body.textContent.includes('点击运行开始实验')`),
+        '请求去重应显示自己的空占位',
+      );
+
+      // 切回：并发实验应仍在运行中（运行定时器不受 Tab 切换影响）。
+      await clickElement(session, tabFinder('并发控制'));
+      await waitFor(async () => (await announcement(session)).includes('已切换到 并发控制'), {
+        label: '播报：切回并发控制',
+      });
+      await waitFor(async () => (await statusBadge(session)) === '运行中', {
+        label: '切回后徽标仍为运行中',
+      });
+      assert.equal(await buttonDisabled(session, '运行'), true, '运行中运行应禁用');
+      assert.equal(await buttonDisabled(session, '停止'), false, '运行中停止应可用');
+    },
+  );
+
+  test('AC-4: 图片加载 — 运行后破图行渲染兜底占位（行为实测）', { timeout: 120_000 }, async () => {
+    await openShellPage(session, BASE_URL, '/playground', VIEWPORTS.desktop1440);
+    await waitPlaygroundReady(session);
+
+    await clickElement(session, tabFinder('图片加载'));
+    await waitFor(async () => (await announcement(session)).includes('已切换到 图片加载'), {
+      label: '播报：切换到图片加载',
+    });
+
+    // 默认失效图片 1 张（brokenCount=1）→ 破图 onError → 兜底占位文案渲染。
+    await clickElement(session, buttonFinder('运行'));
+    await waitFor(
+      () => session.evaluate(`document.body.textContent.includes('加载失败 · 已切换兜底占位')`),
+      { timeoutMs: 30_000, label: '破图兜底占位渲染' },
+    );
+  });
 });

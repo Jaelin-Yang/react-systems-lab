@@ -264,13 +264,9 @@ test('AC-6: 页面级演示数据明确标记，features/users 不 import mock �
   assert.match(data, /非接口返回/, '演示数据文件缺少「非接口返回」标记');
 });
 
-test('AC-2: 窄屏策略源码级 — 筛选满宽、骨架降列、弹窗窄屏宽度', () => {
-  const viewLess = readFileSync(
-    new URL('../../src/features/users/UsersView.module.less', import.meta.url),
-    'utf8',
-  );
-  assert.match(viewLess, /@media \(max-width: 767px\)[\s\S]*?width:\s*100%/, '移动筛选控件应满宽');
-
+test('AC-2: 窄屏骨架降列（源码级 less）— 移动隐藏次要表头', () => {
+  // 筛选满宽、骨架 3 列可见、弹窗窄屏宽度的行为实测走 users-browser.test.mjs；
+  // 这里只保留浏览器难以稳定捕捉的 less 静态断言（隐藏规则本身）。
   const skeletonLess = readFileSync(
     new URL('../../src/features/users/UsersSkeleton.module.less', import.meta.url),
     'utf8',
@@ -280,10 +276,4 @@ test('AC-2: 窄屏策略源码级 — 筛选满宽、骨架降列、弹窗窄屏
     /@media \(max-width: 767px\)[\s\S]*?display:\s*none/,
     '移动骨架应隐藏次要列',
   );
-
-  const modalSource = readFileSync(
-    new URL('../../src/features/users/UserFormModal.tsx', import.meta.url),
-    'utf8',
-  );
-  assert.ok(modalSource.includes('calc(100vw - 24px)'), '窄屏弹窗宽度应为 calc(100vw - 24px)');
 });

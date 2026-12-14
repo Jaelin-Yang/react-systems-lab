@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, UIEvent } from 'react';
 import type { DemoProduct } from './placeholderData';
 import {
   VIRTUAL_GRID,
@@ -99,6 +99,28 @@ function VirtualProductList({ products, isMobile, onDetail }: VirtualProductList
   });
   const [viewportH, setViewportH] = useState(DEFAULT_VIEWPORT_H);
 
+  // 滚动 rAF 节流：滚动事件按帧合并，仅在 scrollTop 实际变化时 setState。
+  const scrollRafRef = useRef<number | null>(null);
+  const pendingTopRef = useRef(0);
+
+  const handleScroll = (event: UIEvent<HTMLDivElement>) => {
+    pendingTopRef.current = event.currentTarget.scrollTop;
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const top = pendingTopRef.current;
+      setScrollState((prev) =>
+        prev.top === top && prev.products === products ? prev : { top, products },
+      );
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
+    };
+  }, []);
+
   // 高度策略（spec §4.3：容器高 = 视口高 − 固定头部后计算）。
   useEffect(() => {
     const el = scrollerRef.current;
@@ -146,7 +168,7 @@ function VirtualProductList({ products, isMobile, onDetail }: VirtualProductList
       role="table"
       aria-label="商品列表（虚拟滚动）"
       aria-rowcount={total + 1}
-      onScroll={(event) => setScrollState({ top: event.currentTarget.scrollTop, products })}
+      onScroll={handleScroll}
     >
       <div className={styles.header} role="row" aria-rowindex={1} style={gridStyle}>
         {headers.map((label) => (
@@ -162,21 +184,13 @@ function VirtualProductList({ products, isMobile, onDetail }: VirtualProductList
           style={{ transform: `translateY(${startIndex * ROW_HEIGHT}px)` }}
         >
           {visible.map((product, index) => (
+            // 行本身不可交互：详情走单元格内「详情」按钮（唯一键盘/指针路径，避免重复触发）。
             <div
               key={product.id}
               className={styles.row}
               role="row"
               aria-rowindex={startIndex + index + 2}
               style={gridStyle}
-              tabIndex={-1}
-              onClick={() => onDetail(product)}
-              onKeyDown={(event) => {
-                // 键盘可达：Enter/Space 打开详情（行内「详情」按钮为主键盘路径）。
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  onDetail(product);
-                }
-              }}
             >
               {buildRowCells(product, isMobile, onDetail)}
             </div>

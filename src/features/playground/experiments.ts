@@ -75,8 +75,10 @@ export interface ExperimentDefinition {
 export interface ExperimentRunState {
   /** 运行状态。 */
   status: RunStatus;
-  /** 当前参数值。 */
+  /** 当前参数值（运行外可编辑）。 */
   params: Record<string, number>;
+  /** 运行开始时的参数快照：结果区按快照渲染，运行后改参数不影响已产生的结果。 */
+  runParams: Record<string, number>;
   /** 指标行（运行中随进度刷新；idle 为 null）。 */
   metrics: ResultMetric[] | null;
   /** 结果时间线。 */
@@ -411,9 +413,11 @@ export function defaultParams(def: ExperimentDefinition): Record<string, number>
 export function createInitialRuns(): Record<ExperimentKey, ExperimentRunState> {
   const runs = {} as Record<ExperimentKey, ExperimentRunState>;
   for (const def of EXPERIMENTS) {
+    const defaults = defaultParams(def);
     runs[def.key] = {
       status: 'idle',
-      params: defaultParams(def),
+      params: defaults,
+      runParams: { ...defaults },
       metrics: null,
       timeline: [],
       logs: [],

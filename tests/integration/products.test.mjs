@@ -133,28 +133,28 @@ test('AC-3: 移动端虚拟列表 — 4 列策略（图文合并，隐藏分类/
   assert.match(html, /min-width:472px/, '移动网格 minWidth 缺失');
 });
 
-test('AC-3: 高度策略源码级 — 视口高计算 + min-height 兜底 + 表头同轨', () => {
-  // issue 风险项：虚拟列表对比区高度策略，任何断点不得塌陷、表头不错位（spec §4.3）。
-  const less = readSource('VirtualProductList.module.less');
-  assert.match(
-    less,
-    /height:\s*var\(--virtual-h,\s*calc\(100vh - 360px\)\)/,
-    '应有 SSR/首帧回退高度',
+test('AC-3: 虚拟列表网格同源（渲染级）+ 行高常量', () => {
+  // 表头与数据行内联同一 grid-template-columns → 横向滚动同轨（防表头错位），
+  // 断言取自渲染结果而非源码字符串；高度策略/吸顶由 products-browser 浏览器实测覆盖。
+  const html = renderToString(
+    createElement(VirtualProductList, {
+      products: DEMO_PRODUCTS,
+      isMobile: false,
+      onDetail: noop,
+    }),
   );
-  assert.match(less, /min-height:\s*320px/, 'min-height 兜底缺失（防塌陷）');
-  assert.match(less, /position:\s*sticky/, '表头应 sticky 吸顶');
-  assert.match(less, /overflow:\s*auto/, '对比区应自身滚动');
+  const templates = html.match(/style="[^"]*grid-template-columns:[^"]*"/g) ?? [];
+  assert.ok(
+    templates.length >= 2,
+    `表头与数据行都应内联 grid-template-columns，实际 ${templates.length} 处`,
+  );
+  for (const template of templates) {
+    assert.equal(template, templates[0], '表头与行应共用同一网格模板（横向同轨）');
+  }
+  assert.match(templates[0], /fr/, '网格模板应含弹性轨道（fr）');
 
   const source = readSource('VirtualProductList.tsx');
-  assert.ok(source.includes('getBoundingClientRect'), '应按元素文档位置计算高度');
-  assert.ok(source.includes('window.innerHeight'), '应按视口高计算');
-  assert.ok(source.includes("setProperty('--virtual-h'"), '应写入 --virtual-h 变量');
-  assert.ok(source.includes('Math.max(MIN_HEIGHT'), '应以 MIN_HEIGHT 兜底');
-  assert.ok(source.includes('ResizeObserver'), '应监听容器尺寸变化');
   assert.match(source, /ROW_HEIGHT = 56/, '行高常量缺失');
-  // 表头与行共用同一 gridStyle（模板+minWidth 同源 → 横向滚动同轨，防表头错位）。
-  const shared = source.match(/style=\{gridStyle\}/g) ?? [];
-  assert.ok(shared.length >= 2, '表头与行应共用同一 gridStyle');
 });
 
 test('AC-3: 图片规则 — 懒加载 + 失败占位固定尺寸', () => {
@@ -280,6 +280,11 @@ test('AC-3: 空态与错误态', () => {
   assert.ok(error.includes('商品列表加载失败'), '错误标题缺失');
   assert.ok(error.includes('GET /api/products'), '错误详情缺失');
   assert.ok(error.includes('重 试') || error.includes('重试'), '重试按钮缺失');
+  // 重试应为主按钮（ErrorState type="primary"）——断言渲染出的按钮类名。
+  const retryBlock = (error.match(/<button[\s\S]*?<\/button>/g) ?? []).find((block) =>
+    /重\s?试/.test(block),
+  );
+  assert.ok(retryBlock?.includes('ant-btn-primary'), '重试应为主按钮（ant-btn-primary）');
 });
 
 test('AC-6: 页面级演示数据明确标记，features/products 不 import mock 文件', () => {

@@ -10,6 +10,8 @@
 
 .thumb {
   object-fit: cover;
+  /* 图片未就绪/解码中时的底色，与失败占位同色（防白底闪现）。 */
+  background: var(--gray-100);
 }
 
 .placeholder {
@@ -33,6 +35,7 @@
 
 .thumbLg {
   object-fit: cover;
+  background: var(--gray-100);
 }
 
 .placeholderLg {

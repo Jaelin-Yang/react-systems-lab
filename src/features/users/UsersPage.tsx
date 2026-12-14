@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { message } from 'antd';
 import ConfirmDialog from '@/components/ConfirmDialog/ConfirmDialog';
 import DetailDrawer from '@/components/DetailDrawer/DetailDrawer';
@@ -68,9 +68,20 @@ function UsersPage() {
   const [drawerUser, setDrawerUser] = useState<DemoUser | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState>(CLOSED_CONFIRM);
 
+  // 保存/删除模拟定时器句柄：重入先清旧定时器，卸载统一清理（防 setState on unmounted）。
+  const saveTimerRef = useRef<number | null>(null);
+  const deleteTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     const timer = setTimeout(() => setStatus('ready'), INITIAL_LOAD_MS);
     return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+      if (deleteTimerRef.current !== null) window.clearTimeout(deleteTimerRef.current);
+    };
   }, []);
 
   // 防抖生效时同步回第 1 页（setPage 在 setTimeout 回调内，非 effect 同步 setState）。
@@ -158,7 +169,9 @@ function UsersPage() {
   const handleSave = useCallback(
     (values: UserFormValues) => {
       setModal((prev) => ({ ...prev, submitting: true, error: null }));
-      setTimeout(() => {
+      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null;
         const username = values.username.trim();
         if (username.startsWith(DEMO_SAVE_FAIL_PREFIX)) {
           setModal((prev) => ({
@@ -223,13 +236,21 @@ function UsersPage() {
     const target = confirm.user;
     if (!target) return;
     setConfirm((prev) => ({ ...prev, submitting: true, error: null }));
-    setTimeout(() => {
+    if (deleteTimerRef.current !== null) window.clearTimeout(deleteTimerRef.current);
+    deleteTimerRef.current = window.setTimeout(() => {
+      deleteTimerRef.current = null;
       setUsers((prev) => prev.filter((item) => item.id !== target.id));
+      // 删除的是当前筛选可见行 ⇒ 过滤后总数减 1；若删掉了最后一页唯一一行，
+      // 把 page 同步夹回真实末页（effectivePage 只在渲染期 clamp，不同步状态
+      // 会让分页高亮停在不存在的页码）。
+      const nextTotal = Math.max(0, total - 1);
+      const maxPage = Math.max(1, Math.ceil(nextTotal / pageSize));
+      if (page > maxPage) setPage(maxPage);
       setConfirm(CLOSED_CONFIRM);
       setAnnouncement('用户已删除');
       message.success('用户已删除');
     }, MUTATION_MS);
-  }, [confirm.user]);
+  }, [confirm.user, total, page, pageSize]);
 
   const handleRetryList = useCallback(() => {
     setListError(null);

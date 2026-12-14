@@ -12,6 +12,13 @@ import {
 } from './prefs';
 import type { SettingsPrefs, TableDensity, ThemeMode } from './prefs';
 
+/** 播报时间戳（HH:mm:ss）：让 aria-live 内容随每次变更而变化，读屏才会重播。 */
+function announceStamp(): string {
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  const now = new Date();
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+
 /**
  * 系统设置页面容器（UI-08，wireframe §5）：
  * - 偏好即时生效并持久化 localStorage，无保存按钮（范围裁决：避免「已修改未保存」双态）；
@@ -24,9 +31,9 @@ function SettingsPage() {
   const [announcement, setAnnouncement] = useState('');
   const [resetOpen, setResetOpen] = useState(false);
 
-  /** 变更已应用的统一反馈：message 2s + aria-live 播报。 */
+  /** 变更已应用的统一反馈：message 2s + aria-live 播报（播报带时间戳保证内容变化）。 */
   const announceApplied = useCallback(() => {
-    setAnnouncement('已应用');
+    setAnnouncement(`已应用 ${announceStamp()}`);
     message.success({ content: '已应用', duration: 2 });
   }, []);
 
@@ -61,7 +68,7 @@ function SettingsPage() {
     resetPrefs();
     setPrefs({ ...DEFAULT_PREFS });
     setResetOpen(false);
-    setAnnouncement('已恢复默认');
+    setAnnouncement(`已恢复默认 ${announceStamp()}`);
     message.success({ content: '已恢复默认', duration: 2 });
   }, []);
 

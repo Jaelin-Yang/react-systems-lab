@@ -216,7 +216,9 @@ test('AC-4: 运行/停止/重置/清空操作接线 + 停止写日志 + 重置�
   assert.ok(page.includes('实验已手动停止'), '停止日志文案缺失');
   assert.ok(page.includes('logs: []'), '重置 / 清空应清空日志');
 
-  const reset = page.match(/const handleReset[\s\S]*?\}, \[activeKey, clearTimers\]\);/)?.[0] ?? '';
+  const reset =
+    page.match(/const handleReset[\s\S]*?\}, \[activeKey, clearTimers(?:, announce)?\]\);/)?.[0] ??
+    '';
   assert.ok(reset.includes("status: 'idle'"), 'handleReset 应写回 idle');
   assert.ok(!reset.includes('params'), '重置应保留参数（线框：清空结果与日志）');
 
