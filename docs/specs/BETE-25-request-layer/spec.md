@@ -36,6 +36,7 @@
 2. 2026-12-15 依赖声明（T06 首提交）：新增 `msw`（Mock HTTP 基础设施，AC-1/AC-2）与 `axios`（T07 统一 Client，按 issue 要求首提交一并声明安装），除此之外无新依赖。
 3. 2026-12-15 Mock 环境开关语义：`VITE_ENABLE_MSW=false` 显式关闭；场景经 `VITE_MSW_SCENARIO=success|delay|failure` 切换（默认 success，非法值回落）；`startMock()` 非 dev 直接返回，生产构建默认不启动。
 4. 2026-12-15 AC-2 扫描范围：`src/` 全量（mocks 自身与 `main.tsx` 启动点除外）——`main.tsx` 是唯一授权的 MSW 注册入口，不算页面组件。
+5. 2026-12-15 信封定义归属（T07）：`ApiEnvelope` 唯一定义在 `src/api/types.ts`，mocks 以类型方式引用（依赖方向 mocks → api，隔离扫描不受影响）；业务/HTTP 边界 = 2xx 信封非成功码为 business，有 response 的非 2xx 为 http，无 response 分 timeout/network，取消为 cancel。
 
 ## 提交节奏
 

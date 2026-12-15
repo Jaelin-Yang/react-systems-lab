@@ -1,4 +1,5 @@
 import { delay, http, HttpResponse } from 'msw';
+import type { ApiEnvelope } from '../../api/types';
 import { healthData, type HealthPayload } from '../data/health';
 import type { Scenario } from '../scenarios';
 
@@ -6,13 +7,6 @@ export const HEALTH_PATH = '/api/health';
 
 /** delay 场景的响应延迟（毫秒），测试断言下限基于此值。 */
 export const HEALTH_DELAY_MS = 600;
-
-/** 统一响应信封（T07 Client 将按此结构做统一解析）。 */
-export interface ApiEnvelope<T> {
-  code: string;
-  message?: string;
-  data: T;
-}
 
 /**
  * 按场景生成 /api/health handler：
