@@ -75,7 +75,7 @@ react-systems-lab/
 │   ├── mocks/         # MSW Mock：handlers / data / scenarios（仅经 HTTP 暴露）
 │   ├── styles/        # 全局样式与设计 token（tokens.css / global.css）
 │   └── theme/         # Ant Design 主题配置
-├── docs/              # UI 设计规范、线框与参考图
+├── docs/              # 设计规范、线框与参考图 + 请求治理 / Query Key 约定
 ├── tests/             # 测试（node --test）
 ├── PROJECT_PLAN.md    # 完整执行计划（T00–T33）
 └── CONTRIBUTING.md    # 贡献与协作约定
@@ -224,7 +224,10 @@ setUnauthorizedHandler(() => {
 ## 文档
 
 - [执行计划](./PROJECT_PLAN.md) — 分阶段任务、验收标准与架构约定
-- `docs/` — UI 设计规范（`ui-design-spec.md`）、页面线框与参考图
+- `docs/` — 设计与工程约定文档：
+  - [ui-design-spec.md](./docs/ui-design-spec.md) — UI 设计规范（配套页面线框与参考图 `ui-page-wireframes.md` / `ui-reference/`）
+  - [request-governance.md](./docs/request-governance.md) — 请求治理实验原理与边界：缓存 / 去重 / 并发限制三方区分、指标来源与本地模拟边界
+  - [query-key-convention.md](./docs/query-key-convention.md) — TanStack Query Key 组织约定（结构、参数进 Key、失效范围）
 
 ## Roadmap
 
