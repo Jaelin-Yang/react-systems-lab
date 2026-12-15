@@ -1,7 +1,8 @@
 # BETE-26-query-governance STATUS
 
 ```text
-state: ready
+state: in-progress
 branch: feat/query-governance
-next: dev 执行 T09（裁定 1–3 已终裁回写 spec.md）；检出用 multica repo checkout https://github.com/Jaelin-Yang/react-systems-lab.git --ref feat/query-governance（aurora-web 127.0.0.1:8731 服务未运行，勿用）
+done: T09（AbortSignal 贯穿 Client + cancel 错误分类 + 新输入取消旧请求竞态机制与单测；check.sh ALL PASS，测试 177/177）
+next: dev 执行 T10（@tanstack/react-query：QueryClient 策略 + Query Key 约定 + service/query hooks + MSW 端点）
 ```
