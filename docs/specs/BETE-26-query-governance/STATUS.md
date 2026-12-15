@@ -3,5 +3,5 @@
 ```text
 state: ready
 branch: feat/query-governance
-next: tech-lead 拆解 + 裁定区终裁，随后 dev 执行 T09
+next: dev 执行 T09（裁定 1–3 已终裁回写 spec.md）；检出用 multica repo checkout https://github.com/Jaelin-Yang/react-systems-lab.git --ref feat/query-governance（aurora-web 127.0.0.1:8731 服务未运行，勿用）
 ```
