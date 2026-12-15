@@ -18,7 +18,7 @@ import { renderToString } from '../helpers/render.mjs';
 import AppProviders from '@/app/providers/AppProviders';
 import StartupErrorBoundary from '@/app/providers/StartupErrorBoundary';
 import { appQueryClient } from '@/api/queryClient';
-import { useProductsQuery } from '@/features/products/queries';
+import { useProductsQuery } from '@/features/products/hooks/queries';
 
 // createMemoryRouter 初始化要挂 popstate 监听；node 全局无 addEventListener（render.mjs 的
 // window 即 globalThis），补最小桩即可（SSR 渲染不派发任何事件）。

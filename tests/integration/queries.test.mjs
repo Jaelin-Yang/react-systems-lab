@@ -20,7 +20,7 @@ import {
   useProductQuery,
   useProductsQuery,
   useUpdateProduct,
-} from '@/features/products/queries';
+} from '@/features/products/hooks/queries';
 import { createQueryClient } from '@/api/queryClient';
 import { productKeys } from '@/api/queryKeys';
 import { createMockServer } from '@/mocks/server';
