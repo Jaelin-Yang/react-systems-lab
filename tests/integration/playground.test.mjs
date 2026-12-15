@@ -1,6 +1,6 @@
 /**
  * BETE-23 / UI-07：Engineering Playground 实验工作区（wireframe §4 / plan §12.5）。
- *  - AC-4：七类实验共享同一模板（说明 / 参数 / 操作 / 结果 / 日志 / 结论），
+ *  - AC-4：八类实验共享同一模板（说明 / 参数 / 操作 / 结果 / 日志 / 结论），
  *    运行中 / 已完成 / 部分失败 / 失败 / 已停止 / 未运行 状态分支，操作接线；
  *  - 状态隔离：按 activeKey 渲染各自 run，容器按实验键存储（源码级）；
  *  - AC-6：本地模拟标记，features/playground 不 import mock 文件；
@@ -96,11 +96,11 @@ const CONCURRENCY_DONE = {
   ],
 };
 
-test('AC-4: 七类实验共享同一工作区模板（说明/参数/操作/结果/日志/结论）', () => {
+test('AC-4: 八类实验共享同一工作区模板（说明/参数/操作/结果/日志/结论）', () => {
   const first = renderView('concurrency');
   assert.equal(countH1(first), 1, '应有且仅有一个 h1');
   assert.match(first, /<h1[^>]*>Engineering Playground<\/h1>/, '页头标题缺失');
-  assert.equal(count(first, /role="tab"/g), 7, '应有 7 个实验 Tab');
+  assert.equal(count(first, /role="tab"/g), 8, '应有 8 个实验 Tab');
   for (const def of EXPERIMENTS) {
     assert.ok(first.includes(def.label), `Tab 标签「${def.label}」缺失`);
   }
@@ -306,7 +306,7 @@ test('AC-6: 本地模拟标记 + features/playground 不 import mock 文件', ()
   assert.ok(view.includes('本地模拟 · 无网络请求'), '页头模拟标记缺失');
   const sim = readSource('simulate.ts');
   const marks = sim.match(/本地模拟，无网络请求/g) ?? [];
-  assert.ok(marks.length >= 7, `每个模拟器应有模拟标记日志，实际 ${marks.length}`);
+  assert.ok(marks.length >= 8, `每个模拟器应有模拟标记日志，实际 ${marks.length}`);
   const page = readSource('PlaygroundPage.tsx');
   assert.ok(page.includes('本地模拟，无网络请求'), '运行开始日志应带模拟标记');
 });

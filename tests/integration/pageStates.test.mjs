@@ -41,12 +41,12 @@ test('ProductsPage：唯一 h1 + 首屏骨架（role=status + 播报）', () => 
 });
 
 test('PlaygroundPage：唯一 h1 + 实验 Tabs + 空结果占位', () => {
-  // UI-07 落地后，占位加载态由真实实验工作区取代：SSR 首屏为 7 个实验 Tab +
-  // 空结果占位，运行/完成/失败等分支由 tests/integration/playground.test.mjs 覆盖。
+  // UI-07 落地后，占位加载态由真实实验工作区取代：SSR 首屏为 8 个实验 Tab
+  //（T11 新增失败分类）+ 空结果占位，运行/完成/失败等分支由 playground.test.mjs 覆盖。
   const html = renderToString(createElement(PlaygroundPage));
   assert.equal(countH1(html), 1, '应有且仅有一个 h1');
   assert.match(html, /role="status"/, '应有 role="status" 播报区');
-  assert.equal((html.match(/role="tab"/g) ?? []).length, 7, '应有 7 个实验 Tab');
+  assert.equal((html.match(/role="tab"/g) ?? []).length, 8, '应有 8 个实验 Tab');
   assert.ok(html.includes('点击运行开始实验'), '空结果占位缺失');
 });
 
