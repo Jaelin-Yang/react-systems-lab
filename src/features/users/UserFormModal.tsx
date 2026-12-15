@@ -1,18 +1,13 @@
 import { useEffect } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Col, Form, Input, Modal, Row, Select, Switch } from 'antd';
 import { QUERY_MOBILE, useMediaQuery } from '@/hooks/useMediaQuery';
 import { ROLE_OPTIONS } from './placeholderData';
-import type { DemoUser, UserRole } from './placeholderData';
+import type { DemoUser } from './placeholderData';
+import { createUserFormSchema } from './userFormSchema';
+import type { UserFormValues } from './userFormSchema';
 import styles from './UserFormModal.module.less';
-
-/** 表单提交值（status 已由 Switch 收敛为布尔）。 */
-interface UserFormValues {
-  username: string;
-  email: string;
-  role: UserRole;
-  status: boolean;
-  note: string;
-}
 
 interface UserFormModalProps {
   open: boolean;
@@ -42,10 +37,19 @@ function initialValuesFor(user: DemoUser | null): UserFormValues {
 
 /**
  * 用户表单弹窗（新增/编辑，spec §5.3）：双列表单（<768px 单列、宽度
- * calc(100vw - 24px)），必填/邮箱/用户名唯一校验定位到字段；
+ * calc(100vw - 24px)），RHF + Zod 字段级校验定位到字段；
  * 提交中禁用关闭与确认，失败错误留在弹窗内并保留输入。
+ *
+ * T16 裁定 3（整体替换）：antd Form 仅作布局（label / 栅格 / 错误展示），
+ * 校验全部走 react-hook-form + zodResolver（见 userFormSchema.ts）。
  */
-function UserFormModal({
+function UserFormModal(props: UserFormModalProps) {
+  // key 随新增/编辑目标切换整体重挂载：useForm 的 defaultValues 自首帧即正确，
+  // 避免上一次的字段值与校验状态残留（等价迁移前 Form key 的作用）。
+  return <UserFormBody key={props.user?.id ?? 'create'} {...props} />;
+}
+
+function UserFormBody({
   open,
   user,
   existingUsernames,
@@ -55,23 +59,33 @@ function UserFormModal({
   onCancel,
 }: UserFormModalProps) {
   const isMobile = useMediaQuery(QUERY_MOBILE);
-  const [form] = Form.useForm<UserFormValues>();
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<UserFormValues>({
+    // resolver 随渲染重建：existingUsernames / 编辑目标变化即刻生效
+    //（useForm 每次渲染同步 control._options，实测确认）。
+    resolver: zodResolver(
+      createUserFormSchema({
+        existingUsernames,
+        editingUsername: user?.username ?? null,
+      }),
+    ),
+    defaultValues: initialValuesFor(user),
+    mode: 'onChange',
+  });
 
-  // 打开时重置到当前目标的 initialValues：form 实例跨弹窗开合存活，
-  // 否则上一次输入/校验错误会残留到下一次打开。
+  // 同目标重开（key 不变，useForm 实例跨开合存活）：打开时重置到目标默认值，
+  // 否则上一次输入/校验错误会残留到下一次打开（等价迁移前 resetFields）。
   useEffect(() => {
-    if (open) {
-      form.resetFields();
-    }
-  }, [open, user, form]);
+    if (open) reset(initialValuesFor(user));
+  }, [open, user, reset]);
 
   const handleOk = (): void => {
-    form
-      .validateFields()
-      .then((values) => onSubmit(values as UserFormValues))
-      .catch(() => {
-        // 校验失败：错误已由 Form 展示到对应字段，无需额外处理。
-      });
+    // 校验失败：错误经 zodResolver 写入 formState.errors 展示到字段，onSubmit 不触发。
+    void handleSubmit((values) => onSubmit(values))();
   };
 
   return (
@@ -91,13 +105,7 @@ function UserFormModal({
       onOk={handleOk}
       onCancel={onCancel}
     >
-      {/* key 随目标切换重挂载，避免残留上一次的字段值与校验状态。 */}
-      <Form<UserFormValues>
-        key={user?.id ?? 'create'}
-        form={form}
-        layout="vertical"
-        initialValues={initialValuesFor(user)}
-      >
+      <Form layout="vertical">
         {error && (
           <p className={styles.formError} role="alert">
             {error}
@@ -106,58 +114,79 @@ function UserFormModal({
         <Row gutter={[16, 16]}>
           <Col xs={24} md={12}>
             <Form.Item
-              name="username"
               label="用户名"
-              rules={[
-                { required: true, message: '请输入用户名' },
-                { min: 2, message: '用户名至少 2 个字符' },
-                {
-                  validator: (_rule: unknown, value: string) => {
-                    const trimmed = (value ?? '').trim();
-                    if (
-                      trimmed &&
-                      existingUsernames.some((name) => name === trimmed && name !== user?.username)
-                    ) {
-                      return Promise.reject(new Error('用户名已存在'));
-                    }
-                    return Promise.resolve();
-                  },
-                },
-              ]}
+              required
+              validateStatus={errors.username ? 'error' : undefined}
+              help={errors.username?.message}
             >
-              <Input placeholder="请输入用户名" allowClear />
+              <Controller
+                name="username"
+                control={control}
+                render={({ field }) => <Input {...field} placeholder="请输入用户名" allowClear />}
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
             <Form.Item
-              name="email"
               label="邮箱"
-              rules={[
-                { required: true, message: '请输入邮箱' },
-                { type: 'email', message: '邮箱格式不正确' },
-              ]}
+              required
+              validateStatus={errors.email ? 'error' : undefined}
+              help={errors.email?.message}
             >
-              <Input placeholder="name@example.com" allowClear />
-            </Form.Item>
-          </Col>
-          <Col xs={24} md={12}>
-            <Form.Item name="role" label="角色" rules={[{ required: true, message: '请选择角色' }]}>
-              <Select placeholder="请选择角色" options={ROLE_OPTIONS} />
+              <Controller
+                name="email"
+                control={control}
+                render={({ field }) => (
+                  <Input {...field} placeholder="name@example.com" allowClear />
+                )}
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
             <Form.Item
-              name="status"
-              label="状态"
-              valuePropName="checked"
-              extra="关闭后该账号将无法登录"
+              label="角色"
+              required
+              validateStatus={errors.role ? 'error' : undefined}
+              help={errors.role?.message}
             >
-              <Switch checkedChildren="正常" unCheckedChildren="禁用" />
+              <Controller
+                name="role"
+                control={control}
+                render={({ field }) => (
+                  <Select {...field} placeholder="请选择角色" options={ROLE_OPTIONS} />
+                )}
+              />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item label="状态" extra="关闭后该账号将无法登录">
+              <Controller
+                name="status"
+                control={control}
+                render={({ field }) => (
+                  <Switch
+                    checked={field.value}
+                    onChange={field.onChange}
+                    checkedChildren="正常"
+                    unCheckedChildren="禁用"
+                  />
+                )}
+              />
             </Form.Item>
           </Col>
           <Col xs={24}>
-            <Form.Item name="note" label="备注" rules={[{ max: 200, message: '备注最多 200 字' }]}>
-              <Input.TextArea rows={3} maxLength={200} placeholder="选填" />
+            <Form.Item
+              label="备注"
+              validateStatus={errors.note ? 'error' : undefined}
+              help={errors.note?.message}
+            >
+              <Controller
+                name="note"
+                control={control}
+                render={({ field }) => (
+                  <Input.TextArea {...field} rows={3} maxLength={200} placeholder="选填" />
+                )}
+              />
             </Form.Item>
           </Col>
         </Row>

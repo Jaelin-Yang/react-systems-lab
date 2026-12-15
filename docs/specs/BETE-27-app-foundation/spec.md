@@ -39,13 +39,13 @@
 
 ## 验收标准（AC）
 
-- [ ] AC-1 T12：`QueryClientProvider` 挂载（products query hooks 在树中可调用不抛错，有测试或等价断言）；`main.tsx` 仅组合；Provider 顺序与职责有注释/文档；启动失败有清晰错误呈现；dev MSW 开关行为不变。
-- [ ] AC-2 T13：feature 目录组织与依赖方向约定**成文**且落地；循环依赖检查命令真实执行无发现；`src/components/` 不反向 import `src/features/`（可 grep 断言）。
-- [ ] AC-3 T14：theme/sidebar/prefs store + 持久化；刷新后偏好恢复（theme 仅偏好值恢复，无视觉切换 — 裁定 4）；三键直接 localStorage 读写清零（裁定 2）；localStorage 损坏（非法 JSON / 类型错）回退默认值**有测试**；服务端数据零入 store（`src/api`、`features/*/queries.ts` 不写 store，可断言）；侧栏折叠与设置页行为与迁移前等价。
-- [ ] AC-4 T16：用户新增/编辑表单走 RHF + Zod；字段级校验与迁移前规则等价（必填/邮箱/唯一/200 字）；提交中禁用防重复；失败保留输入且错误定位到字段；schema 与类型一致；测试覆盖校验失败、服务端错误、提交成功三路径。
-- [ ] AC-5 T15 核验：四状态组件 + 各自单测仍在位且通过（不重写、不删测试）。
-- [ ] AC-6 门禁：`bash scripts/check.sh` 全绿（lint/typecheck/test/build/prettier/!important）附真实输出；既有 197 项不破坏，新增测试数 > 0。
-- [ ] AC-7 隔离：五页行为与 BETE-23 验收一致（无回归）；`src/features/` 零命中直接 import mock 数据文件（沿用 BETE-23 AC-6）。
+- [x] AC-1 T12：`QueryClientProvider` 挂载（products query hooks 在树中可调用不抛错，有测试或等价断言）；`main.tsx` 仅组合；Provider 顺序与职责有注释/文档；启动失败有清晰错误呈现；dev MSW 开关行为不变。
+- [x] AC-2 T13：feature 目录组织与依赖方向约定**成文**且落地；循环依赖检查命令真实执行无发现；`src/components/` 不反向 import `src/features/`（可 grep 断言）。
+- [x] AC-3 T14：theme/sidebar/prefs store + 持久化；刷新后偏好恢复（theme 仅偏好值恢复，无视觉切换 — 裁定 4）；三键直接 localStorage 读写清零（裁定 2）；localStorage 损坏（非法 JSON / 类型错）回退默认值**有测试**；服务端数据零入 store（`src/api`、`features/*/queries.ts` 不写 store，可断言）；侧栏折叠与设置页行为与迁移前等价。
+- [x] AC-4 T16：用户新增/编辑表单走 RHF + Zod；字段级校验与迁移前规则等价（必填/邮箱/唯一/200 字）；提交中禁用防重复；失败保留输入且错误定位到字段；schema 与类型一致；测试覆盖校验失败、服务端错误、提交成功三路径。
+- [x] AC-5 T15 核验：四状态组件 + 各自单测仍在位且通过（不重写、不删测试）。
+- [x] AC-6 门禁：`bash scripts/check.sh` 全绿（lint/typecheck/test/build/prettier/!important）附真实输出；既有 197 项不破坏，新增测试数 > 0。
+- [x] AC-7 隔离：五页行为与 BETE-23 验收一致（无回归）；`src/features/` 零命中直接 import mock 数据文件（沿用 BETE-23 AC-6）。
 
 ## 裁定（Rulings，评论区结论回写此处）
 

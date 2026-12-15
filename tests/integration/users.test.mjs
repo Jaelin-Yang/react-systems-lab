@@ -249,6 +249,7 @@ test('AC-6: 页面级演示数据明确标记，features/users 不 import mock �
     'UsersView.tsx',
     'UsersSkeleton.tsx',
     'UserFormModal.tsx',
+    'userFormSchema.ts',
     'userColumns.tsx',
     'placeholderData.ts',
   ];
