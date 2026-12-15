@@ -24,6 +24,16 @@ async function resolveFile(basePath) {
       // 依次尝试下一个候选扩展名
     }
   }
+  // 目录 index 解析（对齐 vite：`./handlers` → `./handlers/index.ts`）
+  for (const ext of RESOLVE_EXTENSIONS) {
+    const candidate = path.join(basePath, `index${ext}`);
+    try {
+      const info = await stat(candidate);
+      if (info.isFile()) return candidate;
+    } catch {
+      // 依次尝试下一个候选扩展名
+    }
+  }
   return null;
 }
 

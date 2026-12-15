@@ -1,9 +1,9 @@
-# BETE-24-request-layer STATUS
+# BETE-25-request-layer STATUS
 
 ```text
-state: ready
-branch: feat/request-layer (待开)
-base: main (PR #10 + PR #11 合入后)
+state: in_progress
+step: T06 MSW 完成（提交见 feat/request-layer），check.sh 全绿
+test: 既有 150 + 新增 6
 ```
 
-- 下一步：tech-lead 拆解确认 → dev T06 MSW 起步
+- 下一步：T07 统一 Axios Client

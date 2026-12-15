@@ -1,4 +1,4 @@
-# BETE-24-request-layer — T06–T08 请求层三件套（Spec）
+# BETE-25-request-layer — T06–T08 请求层三件套（Spec）
 
 > L3 任务级规格。权威顺序：L1 `PROJECT_PLAN.md` §13 T06/T07/T08 > L2（本任务无 UI 设计依赖）> 本文 > 评论区。
 > 与代码同 PR 更新；评论区裁定一行结论 → 回写本文裁定区。
@@ -33,6 +33,9 @@
 ## 裁定（Rulings）
 
 1. （开单暂无，裁决随进度回写此处，每条一行：日期 + 结论）
+2. 2026-12-15 依赖声明（T06 首提交）：新增 `msw`（Mock HTTP 基础设施，AC-1/AC-2）与 `axios`（T07 统一 Client，按 issue 要求首提交一并声明安装），除此之外无新依赖。
+3. 2026-12-15 Mock 环境开关语义：`VITE_ENABLE_MSW=false` 显式关闭；场景经 `VITE_MSW_SCENARIO=success|delay|failure` 切换（默认 success，非法值回落）；`startMock()` 非 dev 直接返回，生产构建默认不启动。
+4. 2026-12-15 AC-2 扫描范围：`src/` 全量（mocks 自身与 `main.tsx` 启动点除外）——`main.tsx` 是唯一授权的 MSW 注册入口，不算页面组件。
 
 ## 提交节奏
 
