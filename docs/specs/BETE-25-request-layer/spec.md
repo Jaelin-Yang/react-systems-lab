@@ -37,7 +37,8 @@
 3. 2026-12-15 Mock 环境开关语义：`VITE_ENABLE_MSW=false` 显式关闭；场景经 `VITE_MSW_SCENARIO=success|delay|failure` 切换（默认 success，非法值回落）；`startMock()` 非 dev 直接返回，生产构建默认不启动。
 4. 2026-12-15 AC-2 扫描范围：`src/` 全量（mocks 自身与 `main.tsx` 启动点除外）——`main.tsx` 是唯一授权的 MSW 注册入口，不算页面组件。
 5. 2026-12-15 信封定义归属（T07）：`ApiEnvelope` 唯一定义在 `src/api/types.ts`，mocks 以类型方式引用（依赖方向 mocks → api，隔离扫描不受影响）；业务/HTTP 边界 = 2xx 信封非成功码为 business，有 response 的非 2xx 为 http，无 response 分 timeout/network，取消为 cancel。
-6. 2026-12-15 拦截器职责（T08）：响应拦截器是信封解析的单一调用点并负责 401/403/500 钩子，`client.request` 只做发送与错误归一；并发 401 用闩锁去重，`resetInterceptorState()` 复位（登录跳转伴随页面导航时状态自然复位）；钩子异常不替换正在上抛的 ApiError。
+6. 2026-12-15 拦截器职责（T08，review 打回后修订）：响应拦截器是信封解析的单一调用点并负责 401/403/500 钩子，`client.request` 只做发送与错误归一；并发 401 用闩锁去重，闩锁在**任一 2xx 响应**时复位（SPA 无整页导航，`resetInterceptorState()` 只用于测试/登出——不能依赖页面导航复位），另保留 `resetInterceptorState()` 显式复位；`tokenProvider` 抛出 → `ApiError(kind='token')`；钩子异常不替换正在上抛的 ApiError（dev 环境 console.warn 仅带 err.message）。
+7. 2026-12-15 vite host 声明（T06 测试基建修复，review 认可范围）：`vite.config.ts` 的 `server.host: '127.0.0.1'` 是 Vite 8 在 macOS 上 `::1` 监听导致浏览器访问失败的修复，属 AC-1 dev server 可达性的测试基建项，随本 issue 范围声明（不拆历史提交）。
 
 ## 提交节奏
 

@@ -2,8 +2,8 @@
 
 ```text
 state: in_review
-step: T06–T08 全部完成（3 个原子提交见 feat/request-layer），check.sh 全绿
-test: 既有 150 + T06 6 + T07 8 + T08 7 = 171
+step: review 打回修复完成（401 闩锁 2xx 复位 + token 错误包装 + 类型收口），check.sh 全绿
+test: 既有 171 + 打回修复 2 = 173
 ```
 
-- 下一步：@qa 测试验收
+- 下一步：@reviewer 复核打回意见

@@ -111,6 +111,44 @@ test('并发 401：多个请求同时 401 → 钩子仅触发一次（闩锁机�
   }, [make401Handler()]);
 });
 
+test('401 闩锁复位：任一 2xx 响应后，下一次会话过期可再次触发钩子', async () => {
+  let calls = 0;
+  setUnauthorizedHandler(() => {
+    calls += 1;
+  });
+  await withServer(async () => {
+    // 第一次 401 → 触发一次
+    await assert.rejects(() => get('/api/protected'));
+    assert.equal(calls, 1);
+    // 闩锁保持：无 2xx 时后续 401 不重复触发
+    await assert.rejects(() => get('/api/protected'));
+    assert.equal(calls, 1);
+    // 任一 2xx 到达 → 闩锁复位（SPA 无整页导航，不能依赖页面导航复位）
+    await get('/api/whoami');
+    // 会话再次过期 → 钩子第二次触发
+    await assert.rejects(() => get('/api/protected'));
+    assert.equal(calls, 2, `2xx 复位后再次 401 应触发第二次（实际 ${calls}）`);
+  }, [make401Handler(), echoAuthHandler]);
+});
+
+test('tokenProvider 抛出 → ApiError(kind=token) 且 cause 保留（AC-4）', async () => {
+  setTokenProvider(async () => {
+    throw new Error('storage blocked');
+  });
+  await withServer(async () => {
+    await assert.rejects(
+      () => get('/api/whoami'),
+      (err) => {
+        assert.ok(err instanceof ApiError, 'token 错误必须归一为 ApiError');
+        assert.equal(err.kind, 'token');
+        assert.ok(err.cause instanceof Error, '原始异常保留在 cause');
+        assert.equal(err.cause.message, 'storage blocked');
+        return true;
+      },
+    );
+  }, [echoAuthHandler]);
+});
+
 test('403：钩子触发 + kind=http/status=403', async () => {
   let calls = 0;
   setForbiddenHandler(() => {

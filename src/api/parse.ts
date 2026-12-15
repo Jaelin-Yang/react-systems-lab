@@ -6,17 +6,18 @@ import { ApiError } from './errors';
  *  信封 code 命中成功码返回 data；
  *  非成功码或信封结构不合法 → ApiError(kind='business')，不吞异常。
  */
-export function parseEnvelope<T>(body: ApiEnvelope<T>): T {
-  if (!body || typeof body !== 'object' || typeof body.code !== 'string') {
+export function parseEnvelope<T>(body: unknown): T {
+  if (!body || typeof body !== 'object' || typeof (body as { code?: unknown }).code !== 'string') {
     throw new ApiError({ kind: 'business', message: 'invalid response envelope', data: body });
   }
-  if (body.code !== API_SUCCESS_CODE) {
+  const envelope = body as ApiEnvelope<T>;
+  if (envelope.code !== API_SUCCESS_CODE) {
     throw new ApiError({
       kind: 'business',
-      message: body.message || `business error: ${body.code}`,
-      code: body.code,
-      data: body.data,
+      message: envelope.message || `business error: ${envelope.code}`,
+      code: envelope.code,
+      data: envelope.data,
     });
   }
-  return body.data;
+  return envelope.data;
 }

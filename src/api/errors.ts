@@ -4,9 +4,10 @@ import axios, { type AxiosError } from 'axios';
  * 错误分类（业务 / HTTP 边界）：
  *  - business：2xx + 信封 code 非成功码（服务端业务拒绝）；
  *  - http：请求到达服务端但状态码非 2xx；
+ *  - token：Token 注入扩展点（tokenProvider）抛出异常，请求未发出；
  *  - timeout / network / cancel：传输层，请求未得到业务响应。
  */
-export type ApiErrorKind = 'business' | 'http' | 'timeout' | 'network' | 'cancel';
+export type ApiErrorKind = 'business' | 'http' | 'token' | 'timeout' | 'network' | 'cancel';
 
 export interface ApiErrorInit {
   kind: ApiErrorKind;
