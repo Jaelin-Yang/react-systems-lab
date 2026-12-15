@@ -1,15 +1,8 @@
 import { useCallback, useState } from 'react';
 import { message } from 'antd';
 import ConfirmDialog from '@/components/ConfirmDialog/ConfirmDialog';
+import { usePrefsStore } from '@/stores/prefsStore';
 import SettingsView from './SettingsView';
-import {
-  DEFAULT_PREFS,
-  loadPrefs,
-  resetPrefs,
-  saveSidebarCollapsed,
-  saveTableDensity,
-  saveThemeMode,
-} from './prefs';
 import type { SettingsPrefs, TableDensity, ThemeMode } from './prefs';
 
 /** 播报时间戳（HH:mm:ss）：让 aria-live 内容随每次变更而变化，读屏才会重播。 */
@@ -21,15 +14,28 @@ function announceStamp(): string {
 
 /**
  * 系统设置页面容器（UI-08，wireframe §5）：
- * - 偏好即时生效并持久化 localStorage，无保存按钮（范围裁决：避免「已修改未保存」双态）；
+ * - 偏好即时生效并持久化 localStorage（T14 起经 prefsStore，键值语义见 store），
+ *   无保存按钮（范围裁决：避免「已修改未保存」双态）；
  * - 每次变更 antd message「已应用」（2s）+ aria-live 播报；
- * - 「恢复默认」经 ConfirmDialog 二次确认后回出厂值；
- * - 不引入 Zustand（T06–T16 范围），键值语义见 prefs.ts。
+ * - 「恢复默认」经 ConfirmDialog 二次确认后回出厂值。
  */
 function SettingsPage() {
-  const [prefs, setPrefs] = useState<SettingsPrefs>(() => loadPrefs());
+  const sidebarCollapsed = usePrefsStore((s) => s.sidebarCollapsed);
+  const themeMode = usePrefsStore((s) => s.themeMode);
+  const tableDensity = usePrefsStore((s) => s.tableDensity);
+  const setSidebarCollapsed = usePrefsStore((s) => s.setSidebarCollapsed);
+  const setThemeMode = usePrefsStore((s) => s.setThemeMode);
+  const setTableDensity = usePrefsStore((s) => s.setTableDensity);
+  const resetPrefs = usePrefsStore((s) => s.resetPrefs);
   const [announcement, setAnnouncement] = useState('');
   const [resetOpen, setResetOpen] = useState(false);
+
+  /** store 的 sidebarCollapsed 可为 null（未设置）；设置页 Switch 视未设置为展开。 */
+  const prefs: SettingsPrefs = {
+    sidebarCollapsed: sidebarCollapsed ?? false,
+    themeMode,
+    tableDensity,
+  };
 
   /** 变更已应用的统一反馈：message 2s + aria-live 播报（播报带时间戳保证内容变化）。 */
   const announceApplied = useCallback(() => {
@@ -38,39 +44,35 @@ function SettingsPage() {
   }, []);
 
   const handleThemeChange = useCallback(
-    (themeMode: ThemeMode) => {
-      saveThemeMode(themeMode);
-      setPrefs((prev) => ({ ...prev, themeMode }));
+    (mode: ThemeMode) => {
+      setThemeMode(mode);
       announceApplied();
     },
-    [announceApplied],
+    [setThemeMode, announceApplied],
   );
 
   const handleSidebarCollapsedChange = useCallback(
-    (sidebarCollapsed: boolean) => {
-      saveSidebarCollapsed(sidebarCollapsed);
-      setPrefs((prev) => ({ ...prev, sidebarCollapsed }));
+    (collapsed: boolean) => {
+      setSidebarCollapsed(collapsed);
       announceApplied();
     },
-    [announceApplied],
+    [setSidebarCollapsed, announceApplied],
   );
 
   const handleDensityChange = useCallback(
-    (tableDensity: TableDensity) => {
-      saveTableDensity(tableDensity);
-      setPrefs((prev) => ({ ...prev, tableDensity }));
+    (density: TableDensity) => {
+      setTableDensity(density);
       announceApplied();
     },
-    [announceApplied],
+    [setTableDensity, announceApplied],
   );
 
   const handleReset = useCallback(() => {
     resetPrefs();
-    setPrefs({ ...DEFAULT_PREFS });
     setResetOpen(false);
     setAnnouncement(`已恢复默认 ${announceStamp()}`);
     message.success({ content: '已恢复默认', duration: 2 });
-  }, []);
+  }, [resetPrefs]);
 
   return (
     <>
