@@ -32,15 +32,15 @@
 
 ## 验收标准（AC）
 
-- [ ] AC-1 T09 机制：AbortSignal 贯穿统一 Client；取消归类为 `cancel` 错误类型，断言其不与业务/HTTP 错误混淆；单测覆盖。
-- [ ] AC-2 竞态：快速连续触发同类请求时旧请求被取消，最终结果为最新一次（机制级测试；配合 MSW 延迟端点可在 Network 观察取消）。
-- [ ] AC-3 QueryClient：`staleTime`/`gcTime`/`retry` 默认策略显式配置并注明理由；Query Key 组织约定有文档（`docs/` 或代码注释入口）。
-- [ ] AC-4 hooks：列表/详情走 `useQuery`，增删改走 `useMutation`，写操作后 `invalidateQueries` 精准失效；CRUD 后数据一致有测试。
-- [ ] AC-5 Key 语义：搜索/分页/筛选参数进入 Query Key，不同参数不串缓存（测试断言不同 key 命中不同数据）。
-- [ ] AC-6 治理实验：并发、去重/缓存命中、重试退避、失败分类、耗时统计五类指标均可展示；实验可重置、重复运行结果稳定。
-- [ ] AC-7 概念边界：文档明确区分缓存、去重、并发限制三者；每项指标来源可追溯；不将三者混为一谈。
-- [ ] AC-8 门禁：`bash scripts/check.sh` 全绿（lint/typecheck/test/build/prettier/!important）附真实输出；既有 173 项测试不破坏。
-- [ ] AC-9 隔离：页面占位数据不动；`src/features/` 零命中直接 import mock 数据文件（沿用 BETE-23 AC-6）。
+- [x] AC-1 T09 机制：AbortSignal 贯穿统一 Client；取消归类为 `cancel` 错误类型，断言其不与业务/HTTP 错误混淆；单测覆盖。
+- [x] AC-2 竞态：快速连续触发同类请求时旧请求被取消，最终结果为最新一次（机制级测试；配合 MSW 延迟端点可在 Network 观察取消）。
+- [x] AC-3 QueryClient：`staleTime`/`gcTime`/`retry` 默认策略显式配置并注明理由；Query Key 组织约定有文档（`docs/` 或代码注释入口）。
+- [x] AC-4 hooks：列表/详情走 `useQuery`，增删改走 `useMutation`，写操作后 `invalidateQueries` 精准失效；CRUD 后数据一致有测试。
+- [x] AC-5 Key 语义：搜索/分页/筛选参数进入 Query Key，不同参数不串缓存（测试断言不同 key 命中不同数据）。
+- [x] AC-6 治理实验：并发、去重/缓存命中、重试退避、失败分类、耗时统计五类指标均可展示；实验可重置、重复运行结果稳定。
+- [x] AC-7 概念边界：文档明确区分缓存、去重、并发限制三者；每项指标来源可追溯；不将三者混为一谈。
+- [x] AC-8 门禁：`bash scripts/check.sh` 全绿（lint/typecheck/test/build/prettier/!important）附真实输出；既有 173 项测试不破坏。
+- [x] AC-9 隔离：页面占位数据不动；`src/features/` 零命中直接 import mock 数据文件（沿用 BETE-23 AC-6）。
 
 ## 裁定（Rulings，评论区结论回写此处）
 
