@@ -23,19 +23,19 @@ React Systems Lab 不是后台管理系统，也不是组件库，而是一个**
 
 ## 技术栈
 
-| 领域       | 选择                           |
-| ---------- | ------------------------------ |
-| UI 框架    | React + TypeScript             |
-| 构建工具   | Vite                           |
-| UI 组件    | Ant Design                     |
-| 路由       | React Router                   |
-| HTTP       | Axios                          |
-| 服务端状态 | TanStack Query                 |
-| 客户端状态 | Zustand                        |
-| 表单       | React Hook Form + Zod          |
-| Mock       | MSW                            |
-| 测试       | Vitest + React Testing Library |
-| 规范       | ESLint + Prettier              |
+| 领域       | 选择                                                            |
+| ---------- | --------------------------------------------------------------- |
+| UI 框架    | React + TypeScript                                              |
+| 构建工具   | Vite                                                            |
+| UI 组件    | Ant Design                                                      |
+| 路由       | React Router                                                    |
+| HTTP       | Axios                                                           |
+| 服务端状态 | TanStack Query                                                  |
+| 客户端状态 | Zustand                                                         |
+| 表单       | React Hook Form + Zod（`zodResolver` 经 `@hookform/resolvers`） |
+| Mock       | MSW                                                             |
+| 测试       | Vitest + React Testing Library                                  |
+| 规范       | ESLint + Prettier                                               |
 
 ## 本地运行
 
@@ -67,12 +67,13 @@ npx prettier --check .
 ```text
 react-systems-lab/
 ├── src/
-│   ├── app/           # 应用壳层：布局（ShellLayout / Sidebar / Header）与路由
+│   ├── app/           # 应用壳层：布局与路由 + providers（Provider 组合 / 启动兜底 / MSW 初始化）
 │   ├── api/           # 统一请求层：Axios Client / 错误模型 / 拦截器（见下「请求层与 Mock」）
 │   ├── features/      # 页面（dashboard / users / products / playground / settings）
 │   ├── components/    # 跨页面共享组件（9 个，见下「共享组件」）
 │   ├── hooks/         # 通用 hooks
 │   ├── mocks/         # MSW Mock：handlers / data / scenarios（仅经 HTTP 暴露）
+│   ├── stores/        # Zustand 全局偏好 store（prefsStore，三键持久化）
 │   ├── styles/        # 全局样式与设计 token（tokens.css / global.css）
 │   └── theme/         # Ant Design 主题配置
 ├── docs/              # 设计规范、线框与参考图 + 请求治理 / Query Key 约定
@@ -228,6 +229,7 @@ setUnauthorizedHandler(() => {
   - [ui-design-spec.md](./docs/ui-design-spec.md) — UI 设计规范（配套页面线框与参考图 `ui-page-wireframes.md` / `ui-reference/`）
   - [request-governance.md](./docs/request-governance.md) — 请求治理实验原理与边界：缓存 / 去重 / 并发限制三方区分、指标来源与本地模拟边界
   - [query-key-convention.md](./docs/query-key-convention.md) — TanStack Query Key 组织约定（结构、参数进 Key、失效范围）
+  - [feature-boundaries.md](./docs/feature-boundaries.md) — Feature 边界与依赖方向约定（单向依赖，由 `featureBoundaries.test.mjs` 测试强制）
 
 ## Roadmap
 
