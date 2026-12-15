@@ -1,8 +1,8 @@
 # BETE-28-business-pages STATUS
 
 ```text
-state: ready
-branch: feat/business-pages → PR（待开）
-done: （未开始）开单：spec 草案入库，待 tech-lead 终裁 4 候选并回写
-next: @tech-lead 裁定 1–4 → 接力 dev 按 T17→T18→T19→T20 分阶段实施
+state: in_progress
+branch: feat/business-pages → spec 裁定已回写推送，待 T17–T20 实施
+done: tech-lead 终裁 4 候选并回写 spec.md（echarts 直用 / TanStack Virtual 迁移 / 单一分页契约拉全量 / T20 即时生效表单）；AC-1..7 不变
+next: @dev 按 T17→T18→T19→T20 分阶段原子提交（每阶段 check.sh 全绿 + 覆盖本文件 + 进度评论接力）
 ```

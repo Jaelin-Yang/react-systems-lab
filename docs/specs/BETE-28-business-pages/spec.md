@@ -26,10 +26,10 @@
 
 ## 范围
 
-- **T17**：新增 `src/api/dashboard.ts`（stats / trend / activities 三类读取）+ MSW 端点与种子数据 + `dashboardKeys` + query hooks；`TrendChartCard` 接 ECharts（按 L2 §5.2：主系列 `#2563EB` 2px 实线 + blue-50→透明填充、网格 `#E5E7EB`、tooltip 白底 shadow、空态「暂无趋势数据」、7/30 天 Segmented 只重拉图表区）；图表组件 **lazy 加载**（路由/组件级），加载失败由局部 ErrorBoundary 兜底不拖垮统计卡与活动列表；页面删除 `placeholderData` 依赖。
+- **T17**：新增 `src/api/dashboard.ts`（stats / trend / activities 三类读取）+ MSW 端点与种子数据 + `dashboardKeys` + query hooks；`TrendChartCard` 接 ECharts（按 L2 §5.2：主系列 `#2563EB` 2px 实线 + blue-50→透明填充、网格 `#E5E7EB`、tooltip 白底 shadow、空态「暂无趋势数据」、7/30 天 Segmented 只重拉图表区）；载体为 `echarts` 直用（**裁定 1**：`echarts/core` 按需注册 + 图表模块内动态 `import` 成独立 chunk，不用 `echarts-for-react`）；图表组件 **lazy 加载**（路由/组件级），加载失败由局部 ErrorBoundary 兜底不拖垮统计卡与活动列表；页面删除 `placeholderData` 依赖。
 - **T18**：新增 `src/api/users.ts`（列表 q/page/pageSize/role/status/sort + create/update/delete）+ MSW 端点与种子数据 + `userKeys` + query hooks（列表 `useQuery`、增删改 `useMutation` + 前缀失效，复用 BETE-26 约定）；`UsersPage` 从本地 state 切到 hooks；删除 `placeholderData` 依赖；`UserFormModal`（RHF+Zod）行为保持 BETE-27 AC-4 锚。
-- **T19**：mock 商品数据扩到 **≥5,000 条**（确定性生成，无随机源，沿用 `createProductSeed` 模式）；页面从 `placeholderData` 切到既有 query hooks；虚拟列表实现按裁定 2 处理；普通/虚拟两模式对比保留（UI-06），性能测量方法与运行环境成文（docs 或注释）；图片懒加载 + 失败占位（`ProductThumb` 已有占位，接真实图源或按裁定处理无图场景）。
-- **T20**：设置页表单（主题偏好 / 侧栏默认态 / 表格密度）迁 RHF + Zod（校验与受控语义对齐现状）；核验即时生效、刷新恢复、损坏兜底（BETE-27 已有测试，补页面级断言如有缺口）；「重置偏好」行为保持。
+- **T19**：mock 商品数据扩到 **≥5,000 条**（运行时确定性生成，无随机源，沿用 `createProductSeed` 模式、保留前 24 条精选种子，**裁定 3**）；页面从 `placeholderData` 切到既有 query hooks；虚拟模式经既有列表端点 `page=1` + 大 `pageSize` 一次拉全量（**裁定 3**：不新增全量端点，MSW `MAX_PAGE_SIZE` 同步上调，相关夹取测试同步更新）；虚拟列表迁移 `@tanstack/react-virtual`（**裁定 2**，保持 UI-06 行为等价，迁移后删除手写窗口化逻辑）；普通/虚拟两模式对比保留（UI-06），性能测量方法与运行环境成文（docs 或注释）；图片懒加载 + 失败占位（`ProductThumb` 已有占位，接真实图源或按裁定处理无图场景）。
+- **T20**：设置页表单（主题偏好 / 侧栏默认态 / 表格密度）迁 RHF + Zod —— 单一 `settingsPrefsSchema` + 单 `useForm`，改动即生效、无提交按钮（**裁定 4**，UI-08 已验收交互不变）；核验即时生效、刷新恢复、损坏兜底（BETE-27 已有测试，补页面级断言如有缺口）；「恢复默认」= `form.reset` + store 重置，行为保持。
 - 每阶段原子提交 + `bash scripts/check.sh` 全绿 + 覆盖重写 `STATUS.md` + 一行进度评论（接力块结尾）。
 
 **非范围**：
@@ -52,12 +52,14 @@
 
 ## 裁定（Rulings，评论区结论回写此处）
 
-> 以下 4 个候选问题交由 tech-lead 于开单后第一步终裁并回写本节；细则同步进相应章节；评论区不再作为权威源。
+> 4 个候选问题已由 tech-lead 于 2026-12-16 终裁并回写本节；细则同步进「范围」对应条目；评论区不再作为权威源。
 
-1. **图表载体**：`echarts` 直用（自封装 `TrendChart` 组件/hook）vs `echarts-for-react` wrapper。L1 §2 只定「ECharts」；白名单随之裁定为 `echarts`（± `echarts-for-react`），需考虑懒加载粒度与 bundle 代价。
-2. **虚拟列表实现路线**：L1 T19 明确「TanStack Virtual」，但现 `VirtualProductList` 为手写实现且已过 BETE-23 验收 —— 迁移到 `@tanstack/react-virtual`（白名单随之加），还是保留手写、白名单不加？若迁移须保持 UI-06 行为等价（高度策略、模式切换、移动端）。
-3. **大数据 Mock 与接口形态**：5,000+ 商品的生成方式（扩展现有确定性 `createProductSeed` 运行时生成 vs 固定 fixture 文件）；虚拟列表模式下列表端点是沿用分页（pageSize 上限 / 大页）还是提供全量端点 —— 需与既有 `ProductListParams` 分页契约、Query Key 约定（参数整体进 Key）协调，避免双契约。
-4. **T20 表单迁移幅度**：设置页三个控件（Segmented / Switch / Segmented）迁 RHF + Zod 的形式 —— 单一 schema 整体提交（含「重置」语义）vs 每字段独立 `useForm` 即时提交（保持现状「改动即生效」交互，RHF 只做校验/受控载体）；以不改变 UI-08 已验收交互为底线。
+1. **图表载体：`echarts` 直用，不引入 `echarts-for-react`（白名单终值：`echarts`）。** 自封装 `TrendChart` 组件：经 `echarts/core` 按需注册（LineChart / GridComponent / TooltipComponent / LegendComponent + CanvasRenderer），图表模块内动态 `import('echarts/core')` 形成独立 chunk —— 这就是 AC-2「图表 chunk 懒加载可观察」的实现路径。理由：① wrapper 只是薄封装，按需注册与懒加载用直用即可达成，反而多一个依赖及其 React peer 兼容性风险（本仓库 React 19）；② `echarts/core` 按需引入对 bundle 更可控（T24 构建分析前先留证据）。
+2. **虚拟列表：迁移 `@tanstack/react-virtual`（白名单终值追加 `@tanstack/react-virtual`）。** 依据：权威顺序 L1 > L2 > 本文，L1 §2 技术表与 T19 明定「TanStack Virtual」；现手写实现虽过 BETE-23 验收，属占位阶段产物。迁移须保持 UI-06 行为等价：固定行高 56px、overscan≈5、sticky 表头与行同滚动容器同网格模板（横向同轨）、高度策略（`--virtual-h` + `min-height: 320px` 兜底）、模式切换滚动归零、移动端合并单元格。迁移后删除手写窗口化逻辑；AC-4 的 DOM 受控断言按新实现调整（断言「视口 ± 缓冲行数上限」，不写死旧选择器）。
+3. **大数据 Mock：运行时确定性生成；接口沿用单一分页契约，不新增全量端点。**
+   - 生成：扩展现有 `createProductSeed` 模式 —— 前 24 条保留现有精选种子（既有关键词测试锚点不破），其后按 index 派生的确定性公式填充至 **≥5,000 条**（无随机源、可复现）；不落固定 fixture 大文件（避免仓库体积与 diff 噪声）。测试内大数据用例分层，必要时缩减测试规模并注明（见「依赖与风险」）。
+   - 接口：**不新增全量端点**（避免与 `ProductListParams` 双契约）。虚拟模式复用既有列表端点，以 `page=1` + 大 `pageSize`（常量，≥ 生成总量，MSW `MAX_PAGE_SIZE` 同步上调）一次拉全量；普通模式分页语义与 `MAX_PAGE_SIZE` 常规上限行为不变。Query Key 仍参数整体进 Key，虚拟/普通因 pageSize 不同自然分键、互不串缓存。既有断言 `MAX_PAGE_SIZE=100` 夹取的测试随本裁定同步更新并注明。
+4. **T20 表单：单一 Zod schema + 单 `useForm`，保持「改动即生效」交互，不做整体提交。** 底线是不改 UI-08 已验收交互（无提交按钮）。形态：`settingsPrefsSchema`（themeMode / sidebarCollapsed / tableDensity）作为类型与校验的单一来源；字段变更经 `watch`（antd 控件 onChange → `setValue` + `trigger`）校验通过即写 `prefsStore`，即时生效语义与现状一致；「恢复默认」= `form.reset(defaultValues)` + store 重置。不采用「整体提交」形态——它会引入提交按钮并改变已验收交互。
 
 ## 提交节奏
 
@@ -72,7 +74,7 @@
 ## 依赖与风险
 
 - 前置：main @ `25f91fc`（PR #17/#18 已合，218/218）。
-- 新依赖（白名单候选，以裁定 1/2 终值为准）：`echarts`（± `echarts-for-react`）、`@tanstack/react-virtual`（如裁定 2 选择迁移）；各自提交声明理由。
+- 新依赖（白名单**终值**，裁定 1/2 已定）：`echarts`（裁定 1，**不含** `echarts-for-react`）、`@tanstack/react-virtual`（裁定 2）；各自随首次引入的提交声明理由，除此之外不新增。
 - 风险：
   - 接线替换已验收页面数据源，易引入行为回归（AC-7 以 BETE-23 验收为锚，check.sh + 五页浏览器实测兜底）。
   - 5,000+ 数据进内存 store 与测试：须确定性生成、控制单测耗时（大数据用例与常规用例分层，必要时缩减测试内规模并注明）。
