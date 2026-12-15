@@ -1,9 +1,9 @@
-# BETE-24-request-layer STATUS
+# BETE-25-request-layer STATUS
 
 ```text
-state: ready
-branch: feat/request-layer (待开)
-base: main (PR #10 + PR #11 合入后)
+state: done
+pr: #12 (feat/request-layer → main，tech-lead 终验通过后合入)
+test: 173/173 pass（既有 150 + 新增 23），check.sh ALL PASS
 ```
 
-- 下一步：tech-lead 拆解确认 → dev T06 MSW 起步
+- 流水线：dev 完成（ab0e73f→df825cf→35d9db6→192aff3）→ qa 全量核验通过 → reviewer 打回 6 项全核销、复核 APPROVED → tech-lead 终验通过。
