@@ -41,7 +41,7 @@
 
 - [ ] AC-1 T12：`QueryClientProvider` 挂载（products query hooks 在树中可调用不抛错，有测试或等价断言）；`main.tsx` 仅组合；Provider 顺序与职责有注释/文档；启动失败有清晰错误呈现；dev MSW 开关行为不变。
 - [ ] AC-2 T13：feature 目录组织与依赖方向约定**成文**且落地；循环依赖检查命令真实执行无发现；`src/components/` 不反向 import `src/features/`（可 grep 断言）。
-- [ ] AC-3 T14：theme/sidebar/prefs store + 持久化；刷新后偏好恢复；localStorage 损坏（非法 JSON / 类型错）回退默认值**有测试**；服务端数据零入 store（`src/api`、`features/*/queries.ts` 不写 store，可断言）；侧栏折叠与设置页行为与迁移前等价。
+- [ ] AC-3 T14：theme/sidebar/prefs store + 持久化；刷新后偏好恢复（theme 仅偏好值恢复，无视觉切换 — 裁定 4）；三键直接 localStorage 读写清零（裁定 2）；localStorage 损坏（非法 JSON / 类型错）回退默认值**有测试**；服务端数据零入 store（`src/api`、`features/*/queries.ts` 不写 store，可断言）；侧栏折叠与设置页行为与迁移前等价。
 - [ ] AC-4 T16：用户新增/编辑表单走 RHF + Zod；字段级校验与迁移前规则等价（必填/邮箱/唯一/200 字）；提交中禁用防重复；失败保留输入且错误定位到字段；schema 与类型一致；测试覆盖校验失败、服务端错误、提交成功三路径。
 - [ ] AC-5 T15 核验：四状态组件 + 各自单测仍在位且通过（不重写、不删测试）。
 - [ ] AC-6 门禁：`bash scripts/check.sh` 全绿（lint/typecheck/test/build/prettier/!important）附真实输出；既有 197 项不破坏，新增测试数 > 0。
@@ -49,12 +49,12 @@
 
 ## 裁定（Rulings，评论区结论回写此处）
 
-> 以下为开单候选问题，tech-lead 拆解时逐条终裁并回写本节；细则同步进相应章节。
+> 以下 4 个候选问题已由 tech-lead 于 2026-12-15 终裁（本批次开单后第一步），细则同步进相应章节；评论区不再作为权威源。
 
-1. **T13 重组幅度（候选）**：`git mv` 移动文件保历史，还是仅补约定不移动现有文件？
-2. **T14 迁移范围（候选）**：本任务迁移 ShellLayout + prefs 的 localStorage 到 store，还是只建 store 留给 T20 迁移？
-3. **T16 迁移策略（候选）**：`UserFormModal` 整体替换为 RHF + Zod，还是新旧并存过渡？
-4. **theme store 边界（候选）**：L2 无暗色模式要求时，theme store 是否只存「主题偏好」占位而不做切换实现？
+1. **T13 重组幅度 → 渐进式移动，移动必用 `git mv` 保历史**。只移动明显属于 hooks/types 桶的文件（例：`products/queries.ts` 归 hooks）；页面与组件已共置的 feature 不为分目录而分目录、不重写内容；依赖方向约定必须成文（`docs/` 或代码注释）并可 grep 断言。范围（T13 段）与 AC-2 不变。
+2. **T14 迁移范围 → 本任务内迁移完毕，不留 T20**。ShellLayout 侧栏折叠 + settings prefs 三键（`rsl:sidebar-collapsed` / `rsl:theme-mode` / `rsl:table-density`）全部迁到 store。理由：T14 验收（刷新恢复、损坏兜底）必须以真实读写为对象，留到 T20 会形成双数据源且 AC-3 无法落地；L1 §14 中 T20 的「接入 Zustand」在本任务完成后退化为核验。迁移须行为等价（即时生效、刷新恢复），迁移后 `src/` 中对这三键的直接 localStorage 读写应为零。
+3. **T16 迁移策略 → 整体替换，不留新旧双轨**。`UserFormModal` 内部实现全部改为 RHF + Zod（antd 仅作受控 UI 组件保留外观），删除 antd Form + rules 校验逻辑；以迁移前规则为行为锚（必填 / 邮箱格式 / 用户名唯一排除自身 / 备注 ≤200 字），提交中禁用防重复、失败保留输入、错误定位到字段。
+4. **theme store 边界 → 只存偏好占位，不做切换实现**。L2 无暗色模式（深色仅侧栏/代码面板自定义 CSS，antd 保持浅色主题）；store 持久化 `themeMode: 'light' | 'system'`（沿用 `features/settings/prefs.ts` 现类型）并支持恢复，不实现暗色渲染切换；AC-3 的「偏好恢复」指值恢复，不含视觉变化。
 
 ## 提交节奏
 
