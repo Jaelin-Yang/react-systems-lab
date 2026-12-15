@@ -28,7 +28,7 @@ export type TableDensity = 'compact' | 'default' | 'cozy';
 
 /** 设置页视图形状（sidebarCollapsed 必为布尔；store 内部用 null 表「未设置」）。 */
 export interface SettingsPrefs {
-  /** 默认折叠侧栏（影响新会话的初始状态）。 */
+  /** 默认折叠侧栏（经共享 store 即时作用于当前 Shell，刷新/新会话按持久化值恢复 —— 裁定 7）。 */
   sidebarCollapsed: boolean;
   /** 主题模式。 */
   themeMode: ThemeMode;

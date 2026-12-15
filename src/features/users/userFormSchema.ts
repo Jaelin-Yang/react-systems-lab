@@ -17,8 +17,18 @@ export interface CreateUserFormSchemaOptions {
   editingUsername?: string | null;
 }
 
-/** 角色枚举以 ROLE_OPTIONS 为唯一来源：与 UserRole 类型、Select 选项自动一致。 */
-const ROLE_VALUES = ROLE_OPTIONS.map((option) => option.value) as [UserRole, ...UserRole[]];
+/**
+ * 角色枚举以 ROLE_OPTIONS 为唯一来源：与 UserRole 类型、Select 选项自动一致。
+ * 非空收窄替代 as 断言：z.enum 需要至少一个值，空数组时显式抛错而非断言出假元组。
+ */
+function toRoleEnumValues(options: typeof ROLE_OPTIONS): [UserRole, ...UserRole[]] {
+  if (options.length === 0) {
+    throw new Error('ROLE_OPTIONS 不能为空：角色枚举是表单 role 校验的唯一来源');
+  }
+  return [options[0].value, ...options.slice(1).map((option) => option.value)];
+}
+
+const ROLE_VALUES = toRoleEnumValues(ROLE_OPTIONS);
 
 export function createUserFormSchema({
   existingUsernames,
