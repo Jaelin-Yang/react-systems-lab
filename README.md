@@ -68,9 +68,11 @@ npx prettier --check .
 react-systems-lab/
 ├── src/
 │   ├── app/           # 应用壳层：布局（ShellLayout / Sidebar / Header）与路由
+│   ├── api/           # 统一请求层：Axios Client / 错误模型 / 拦截器（见下「请求层与 Mock」）
 │   ├── features/      # 页面（dashboard / users / products / playground / settings）
 │   ├── components/    # 跨页面共享组件（9 个，见下「共享组件」）
 │   ├── hooks/         # 通用 hooks
+│   ├── mocks/         # MSW Mock：handlers / data / scenarios（仅经 HTTP 暴露）
 │   ├── styles/        # 全局样式与设计 token（tokens.css / global.css）
 │   └── theme/         # Ant Design 主题配置
 ├── docs/              # UI 设计规范、线框与参考图
@@ -148,6 +150,76 @@ function UsersPage() {
 ```
 
 更多组件级用法见 `tests/components/*.test.mjs`；接入集成测试见 `tests/integration/pageStates.test.mjs`。
+
+## 请求层与 Mock
+
+请求层（T06–T08）已就位：MSW 模拟 HTTP + 统一 Axios Client + 请求/响应拦截器。业务代码只经 `src/api` 发请求；Mock 数据只经 MSW HTTP 暴露，页面不得直接 import `src/mocks/data/`（CLAUDE.md 规则 12）。
+
+### Mock（MSW）
+
+- **启动**：`npm run dev` 在 dev 下自动注册 Service Worker（`src/mocks/start.ts`），启动后探测 `GET /api/health`，Network 面板立即可见模拟请求；生产构建不含启动分支。
+- **开关 / 场景**（环境变量）：
+  - `VITE_ENABLE_MSW=false` — dev 下显式关闭 Mock；
+  - `VITE_MSW_SCENARIO=success | delay | failure` — 切换基础响应场景（默认 `success`，非法值回落 `success`）；
+  - `VITE_API_BASE_URL` — Client 的 baseURL（默认空 = 同源请求）。
+- **目录**：`src/mocks/handlers/`（路由）、`src/mocks/data/`（固定数据，禁止业务直引）、`src/mocks/scenarios/`（场景解析）。
+- **测试复用**：node 测试经 `createMockServer(scenario)` 拦截真实 HTTP，与 dev 共用同一套 handlers（`src/mocks/server.ts`），示例见 `tests/api/client.test.mjs`。
+
+### 统一 Client
+
+所有请求经 `src/api/client.ts` 的同一 Axios 实例发出（baseURL / timeout 10s / 默认 JSON headers 集中配置），响应统一为信封 `{ code, message?, data }`：
+
+```ts
+import { get, post } from '@/api/client';
+import { ApiError } from '@/api/errors';
+
+interface HealthPayload {
+  status: 'up';
+  service: string;
+  version: string;
+  mock: true;
+}
+
+// 成功：返回信封 data（code === 'OK'）
+const health = await get<HealthPayload>('/api/health');
+
+// 失败：抛结构化 ApiError，原始错误保留在 cause
+try {
+  await post('/api/things', { data: { name: 'demo' } });
+} catch (err) {
+  if (err instanceof ApiError) {
+    // kind: 'business' | 'http' | 'token' | 'timeout' | 'network' | 'cancel'
+    console.error(err.kind, err.status, err.code);
+  }
+}
+```
+
+- **错误模型**（`src/api/errors.ts`）：`business`（2xx 但信封 code 非成功码）/ `http`（非 2xx）/ `token`（Token 注入扩展点抛错，请求未发出）/ `timeout` / `network` / `cancel`（传输层三类可区分）；不吞异常、不返回空对象。
+- **请求扩展**（`src/api/types.ts`）：`skipParse` 跳过信封解析原样返回；`skipAuth` 跳过 Token 注入（公开接口）。
+- Client 内无任何页面 UI 逻辑；跳转/提示由上层注册的钩子负责。
+
+### 拦截器扩展点
+
+```ts
+import {
+  setTokenProvider,
+  setUnauthorizedHandler,
+  setForbiddenHandler,
+  setServerErrorHandler,
+  resetInterceptorState,
+} from '@/api/interceptors';
+
+// 会话层注入 Token 来源（无 Token 时行为正常；provider 抛出 → ApiError kind='token'）
+setTokenProvider(() => localStorage.getItem('token'));
+
+// 401 / 403 / ≥500 横切钩子；并发 401 只触发一次（闩锁，任一 2xx 复位）
+setUnauthorizedHandler(() => {
+  /* 跳转登录 */
+});
+```
+
+- 拦截器是模块级全局副作用：**测试必须逐例调用 `resetInterceptorState()` 复位**（示例见 `tests/api/interceptors.test.mjs` 的 `beforeEach` / `afterEach`）。
+- 错误信息不含敏感数据（钩子异常在 dev 仅 `console.warn` 一条 `err.message`，生产不输出）。
 
 ## 文档
 
