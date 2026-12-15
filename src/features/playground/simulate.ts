@@ -1,3 +1,5 @@
+import { ApiError } from '@/api/errors';
+import { shouldRetryQuery } from '@/api/queryClient';
 import type { ResultMetric } from '@/components/ResultPanel/ResultPanel';
 import type { ExperimentKey, LogLevel, TimelineEntry } from './experiments';
 
@@ -332,6 +334,162 @@ function runRetry(params: Record<string, number>, hooks: SimulateHooks): void {
   attempt(1, 0);
 }
 
+/**
+ * 失败分类场景表：固定顺序与固定错误（确定性 —— 重复运行结果稳定，BETE-26 T11）。
+ * 8 个场景覆盖 ApiError 六类：http（401/404/500）、business、cancel、token、network、timeout。
+ */
+const FAILURE_SCENARIOS: readonly { label: string; error: ApiError }[] = [
+  {
+    label: 'HTTP 401',
+    error: new ApiError({ kind: 'http', status: 401, message: 'unauthorized' }),
+  },
+  {
+    label: 'HTTP 404',
+    error: new ApiError({ kind: 'http', status: 404, message: 'not found' }),
+  },
+  {
+    label: 'HTTP 500',
+    error: new ApiError({ kind: 'http', status: 500, message: 'server error' }),
+  },
+  {
+    label: '业务拒绝',
+    error: new ApiError({ kind: 'business', code: 'E_BIZ_REJECT', message: '库存不足' }),
+  },
+  { label: '请求取消', error: new ApiError({ kind: 'cancel', message: 'request canceled' }) },
+  {
+    label: '凭证注入失败',
+    error: new ApiError({ kind: 'token', message: 'token provider failed' }),
+  },
+  {
+    label: '网络错误',
+    error: new ApiError({ kind: 'network', code: 'ERR_NETWORK', message: 'network error' }),
+  },
+  {
+    label: '请求超时',
+    error: new ApiError({ kind: 'timeout', code: 'ECONNABORTED', message: 'request timeout' }),
+  },
+];
+
+/** 策略拒绝原因（与 shouldRetryQuery 规则一一对应，日志可读）。 */
+function denyReason(error: ApiError): string {
+  switch (error.kind) {
+    case 'http':
+      return error.status === 401 ? '401 凭证失效' : `${error.status} 确定性失败`;
+    case 'business':
+      return '业务拒绝';
+    case 'cancel':
+      return '请求已取消';
+    case 'token':
+      return '凭证注入失败';
+    default:
+      return `${error.kind} 按策略不重试`;
+  }
+}
+
+/** 放行原因（仅 5xx / network / timeout 会走到）。 */
+function allowReason(error: ApiError): string {
+  return error.kind === 'http' ? '5xx 瞬时故障' : `${error.kind} 瞬时故障`;
+}
+
+/**
+ * 失败分类：固定场景表 + 真实 shouldRetryQuery 判定（BETE-26 T11 / AC-6、AC-7）。
+ * 指标来源可追溯：分类来自 ApiError.kind，重试判定来自 QueryClient 同一函数，
+ * 耗时来自 Date.now() 起止差值 —— 无随机，重复运行结果稳定。
+ */
+function runFailureClass(params: Record<string, number>, hooks: SimulateHooks): void {
+  const maxRetry = params.maxRetry;
+  const backoff = params.backoff;
+  const delayMs = params.delay;
+  const start = Date.now();
+  const total = FAILURE_SCENARIOS.length;
+  const timeline: TimelineEntry[] = [];
+  let noRetry = 0;
+  let recovered = 0;
+
+  const metrics = (): ResultMetric[] => [
+    { label: '已分类', value: `${noRetry + recovered}/${total}` },
+    { label: '不重试', value: String(noRetry) },
+    { label: '重试后成功', value: String(recovered) },
+    { label: '总耗时', value: formatMs(Date.now() - start) },
+  ];
+
+  hooks.log(
+    'INFO',
+    `开始：${total} 个固定场景覆盖 ApiError 六类，最大重试 ${maxRetry}，退避基数 ${backoff}ms，尝试延迟 ${delayMs}ms（本地模拟，无网络请求）`,
+  );
+  hooks.setMetrics(metrics());
+
+  const runScenario = (index: number) => {
+    if (hooks.cancelled()) return;
+    if (index >= total) {
+      hooks.log(
+        'INFO',
+        `完成：${total} 个场景已分类，不重试 ${noRetry}，重试后成功 ${recovered}，总耗时 ${formatMs(Date.now() - start)}`,
+      );
+      hooks.finish(
+        recovered === 0 ? 'failed' : 'partial',
+        `分类 ${total} · 不重试 ${noRetry} · 重试后成功 ${recovered}`,
+      );
+      return;
+    }
+
+    const { label, error } = FAILURE_SCENARIOS[index];
+    const id = index + 1;
+    const detail = error.kind === 'http' ? `http ${error.status}` : error.kind;
+    hooks.log('INFO', `场景 #${id}：${label} → ApiError(${detail})`);
+
+    hooks.schedule(() => {
+      if (hooks.cancelled()) return;
+      // 首次尝试失败（固定场景，无随机）；failureCount=0 处做首次重试判定。
+      const policyOk = shouldRetryQuery(0, error);
+      const allowed = policyOk && maxRetry > 0;
+      if (allowed) {
+        const wait = backoff;
+        hooks.log(
+          'RETRY',
+          `场景 #${id} 失败（${label}）→ shouldRetryQuery(0, error) 放行（${allowReason(error)}），退避 ${wait}ms 后第 2 次尝试`,
+        );
+        timeline.push({
+          id: `f${id}-wait`,
+          text: `场景 ${id} · ${label} · 可重试 → 退避 ${wait}ms`,
+          tone: 'warning',
+        });
+        hooks.setMetrics(metrics());
+        hooks.setTimeline([...timeline]);
+        hooks.schedule(() => {
+          if (hooks.cancelled()) return;
+          recovered += 1;
+          hooks.log('OK', `场景 #${id} 第 2 次尝试成功（${delayMs}ms）`);
+          timeline.push({
+            id: `f${id}-ok`,
+            text: `场景 ${id} · ${label} · 重试后成功`,
+            tone: 'success',
+          });
+          hooks.setMetrics(metrics());
+          hooks.setTimeline([...timeline]);
+          runScenario(index + 1);
+        }, wait + delayMs);
+      } else {
+        noRetry += 1;
+        const reason = policyOk
+          ? `shouldRetryQuery 放行，但实验上限 maxRetry=${maxRetry} 截断`
+          : `shouldRetryQuery 拒绝（${denyReason(error)}）`;
+        hooks.log('ERROR', `场景 #${id} 失败（${label}）→ 不重试：${reason}`);
+        timeline.push({
+          id: `f${id}`,
+          text: `场景 ${id} · ${label} · ${policyOk ? '上限截断' : '不重试'}`,
+          tone: 'error',
+        });
+        hooks.setMetrics(metrics());
+        hooks.setTimeline([...timeline]);
+        runScenario(index + 1);
+      }
+    }, delayMs);
+  };
+
+  runScenario(0);
+}
+
 /** 重复渲染：真实 performance.now() 计数对比（套模板）。 */
 function runRender(params: Record<string, number>, hooks: SimulateHooks): void {
   const updates = params.updates;
@@ -522,12 +680,13 @@ function runImage(params: Record<string, number>, hooks: SimulateHooks): void {
   }
 }
 
-/** 七类实验模拟器注册表（容器按 activeKey 取用）。 */
+/** 八类实验模拟器注册表（容器按 activeKey 取用）。 */
 export const SIMULATORS: Record<ExperimentKey, SimulateFn> = {
   concurrency: runConcurrency,
   dedup: runDedup,
   cache: runCache,
   retry: runRetry,
+  failureClass: runFailureClass,
   render: runRender,
   errorBoundary: runErrorBoundary,
   image: runImage,

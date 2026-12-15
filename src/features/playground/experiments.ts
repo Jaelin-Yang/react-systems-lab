@@ -1,9 +1,19 @@
 import type { ResultMetric } from '@/components/ResultPanel/ResultPanel';
 import type { StatusTone } from '@/components/StatusTag/StatusTag';
 
-/** 七类实验键（PROJECT_PLAN §12.5：并发/去重/缓存/重试/渲染/边界/图片）。 */
+/**
+ * 实验键（PROJECT_PLAN §12.5 七类 + BETE-26 T11 新增失败分类，共八类）：
+ * 并发/去重/缓存/重试/失败分类/渲染/边界/图片。
+ */
 export type ExperimentKey =
-  'concurrency' | 'dedup' | 'cache' | 'retry' | 'render' | 'errorBoundary' | 'image';
+  | 'concurrency'
+  | 'dedup'
+  | 'cache'
+  | 'retry'
+  | 'failureClass'
+  | 'render'
+  | 'errorBoundary'
+  | 'image';
 
 /** 运行状态（AC-4：运行中/已完成/部分失败/失败/重置/停止 分支齐全）。 */
 export type RunStatus = 'idle' | 'running' | 'done' | 'partial' | 'failed' | 'stopped';
@@ -51,7 +61,7 @@ export interface ExperimentParam {
   hint: string;
 }
 
-/** 单个实验的静态定义（模板数据，不复制七份布局）。 */
+/** 单个实验的静态定义（模板数据，不复制八份布局）。 */
 export interface ExperimentDefinition {
   /** 实验键。 */
   key: ExperimentKey;
@@ -288,6 +298,48 @@ async function withRetry(fn: () => Promise<void>, maxRetry: number, backoff: num
     }
   }
 }`,
+  },
+  {
+    key: 'failureClass',
+    label: '失败分类',
+    goal: '观察 8 个固定失败场景如何被归类为 ApiError 六类（http/business/cancel/token/network/timeout），以及重试策略对每一类的放行或拒绝。',
+    prereq:
+      '无需网络。分类复用真实 ApiError，重试判定复用 QueryClient 的 shouldRetryQuery（同一函数）；尝试耗时为本地定时器模拟。',
+    params: [
+      {
+        key: 'maxRetry',
+        label: '最大重试',
+        default: 2,
+        min: 0,
+        max: 3,
+        hint: '实验重试上限（0 = 关闭重试，观察上限截断策略放行）',
+      },
+      {
+        key: 'backoff',
+        label: '退避基数',
+        default: 100,
+        min: 50,
+        max: 500,
+        unit: 'ms',
+        hint: '可重试场景的退避等待（教学参数，真实策略见原理）',
+      },
+      {
+        key: 'delay',
+        label: '尝试延迟',
+        default: 60,
+        min: 20,
+        max: 200,
+        unit: 'ms',
+        hint: '每次尝试的模拟响应耗时',
+      },
+    ],
+    conclusion:
+      '归类发生在拦截器出口（toApiError）：401、其余 4xx、business、cancel、token 是确定性失败，重试只会放大问题；5xx、network、timeout 是瞬时故障，走指数退避。本实验的退避基数是教学参数——真实 QueryClient 用 retryDelayQuery（1s→2s→4s，封顶 8s）。',
+    principle: `// 失败分类 → 重试判定（复用真实 ApiError + shouldRetryQuery）
+const error = toApiError(err); // http / business / cancel / token / network / timeout
+if (shouldRetryQuery(failureCount, error)) {
+  await sleep(retryDelayQuery(failureCount)); // 1s → 2s → 4s，封顶 8s
+} // 401/4xx/business/cancel/token → 不重试；5xx/network/timeout → 重试`,
   },
   {
     key: 'render',

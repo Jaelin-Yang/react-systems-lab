@@ -27,6 +27,11 @@ export { parseEnvelope } from './parse';
 /**
  * 统一请求入口：发送 → 错误归一（响应拦截器已解包信封；
  * skipParse=true 时返回原始响应体）。
+ *
+ * 取消（T09/AC-1）：`config.signal`（AbortSignal）贯穿整个请求生命周期
+ * （拦截器 → 传输 → 错误归一），被中止的请求归一为 `ApiError(kind='cancel')`，
+ * 与 business/http/timeout/network 严格分型；"新输入取消旧请求"的竞态机制见
+ * `abortScope.ts`（`createAbortScope`）。
  */
 export async function request<T>(config: ApiRequestConfig): Promise<T> {
   try {

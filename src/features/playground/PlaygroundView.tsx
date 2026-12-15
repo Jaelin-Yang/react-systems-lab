@@ -37,7 +37,7 @@ const EMPTY_TEXT: Record<RunStatus, string> = {
 
 /**
  * Engineering Playground 视图（UI-07 / wireframe §4）：
- * 七类实验共享同一工作区模板（实验说明 / 参数控制 / 运行·停止·重置 /
+ * 八类实验共享同一工作区模板（实验说明 / 参数控制 / 运行·停止·重置 /
  * 结果面板 / 日志 / 结论与原理），只替换参数、结果可视化与日志语义。
  */
 function PlaygroundView({

@@ -105,6 +105,17 @@ if (!globalThis.window) {
 }
 documentShim.defaultView = globalThis;
 
+// axios 在模块求值时读 window.location.href（hasBrowserEnv 分支），node 下没有
+// location —— T11 起 simulate.ts 引入 ApiError/shouldRetryQuery（连带 axios），
+// 缺了它「window 已定义」的 SSR 测试进程会在 import axios 时直接崩（与 domShim 同修）。
+if (!globalThis.location) {
+  Object.defineProperty(globalThis, 'location', {
+    value: { href: 'http://localhost' },
+    configurable: true,
+    writable: true,
+  });
+}
+
 if (typeof globalThis.matchMedia !== 'function') {
   globalThis.matchMedia = (query) => ({
     matches: false,
