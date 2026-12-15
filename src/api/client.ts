@@ -1,13 +1,13 @@
-import axios, { type AxiosResponse } from 'axios';
-import { API_SUCCESS_CODE, type ApiEnvelope, type ApiRequestConfig } from './types';
-import { ApiError, toApiError } from './errors';
+import axios from 'axios';
+import type { ApiRequestConfig } from './types';
+import { toApiError } from './errors';
+import { setupInterceptors } from './interceptors';
 
 /**
- * 统一 Axios Client（T07）：
+ * 统一 Axios Client（T07 实例 / T08 拦截器）：
  *  - 所有请求从同一实例发出，baseURL / timeout / headers 集中配置；
- *  - 统一信封解析：成功返回 data，失败抛 ApiError（结构稳定、带类型）；
- *  - 业务错误与 HTTP 错误边界清晰，取消 / 超时 / 网络可区分；
- *  - 不写入任何页面 UI 逻辑（AC-3）。
+ *  - 响应拦截器负责信封解析与 401/403/500 横切（见 interceptors.ts）；
+ *  - 本层只做发送与错误归一，不写任何页面 UI 逻辑（AC-3）。
  */
 export const apiClient = axios.create({
   baseURL: import.meta.env?.VITE_API_BASE_URL ?? '',
@@ -18,36 +18,20 @@ export const apiClient = axios.create({
   },
 });
 
-/**
- * 统一响应解析：信封 code 命中成功码返回 data；
- * 非成功码或信封结构不合法 → ApiError(kind='business')，不吞异常。
- */
-export function parseEnvelope<T>(body: ApiEnvelope<T>): T {
-  if (!body || typeof body !== 'object' || typeof body.code !== 'string') {
-    throw new ApiError({ kind: 'business', message: 'invalid response envelope', data: body });
-  }
-  if (body.code !== API_SUCCESS_CODE) {
-    throw new ApiError({
-      kind: 'business',
-      message: body.message || `business error: ${body.code}`,
-      code: body.code,
-      data: body.data,
-    });
-  }
-  return body.data;
-}
+// 注册 Token 注入 + 统一响应解析 + 状态码处理（T08）
+setupInterceptors(apiClient);
 
-/** 统一请求入口：发送 → 错误分类 → 信封解析。 */
+// 单一解析点在 parse.ts；此处转出保持调用方导入路径稳定
+export { parseEnvelope } from './parse';
+
+/**
+ * 统一请求入口：发送 → 错误归一（响应拦截器已解包信封；
+ * skipParse=true 时返回原始响应体）。
+ */
 export async function request<T>(config: ApiRequestConfig): Promise<T> {
-  let res: AxiosResponse<unknown>;
   try {
-    res = await apiClient.request<unknown>(config);
-  } catch (err) {
-    throw toApiError(err);
-  }
-  if (config.skipParse) return res.data as T;
-  try {
-    return parseEnvelope<T>(res.data as ApiEnvelope<T>);
+    const res = await apiClient.request<unknown>(config);
+    return res.data as T;
   } catch (err) {
     throw toApiError(err);
   }

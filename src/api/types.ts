@@ -17,4 +17,6 @@ export const API_SUCCESS_CODE = 'OK';
 export interface ApiRequestConfig extends AxiosRequestConfig {
   /** 跳过信封解析、原样返回响应体（面向非信封接口）。默认 false。 */
   skipParse?: boolean;
+  /** 跳过请求拦截器的 Token 注入（公开接口不需要携带凭证）。默认 false。 */
+  skipAuth?: boolean;
 }
