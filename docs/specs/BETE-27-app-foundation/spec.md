@@ -42,7 +42,7 @@
 - [x] AC-1 T12：`QueryClientProvider` 挂载（products query hooks 在树中可调用不抛错，有测试或等价断言）；`main.tsx` 仅组合；Provider 顺序与职责有注释/文档；启动失败有清晰错误呈现；dev MSW 开关行为不变。
 - [x] AC-2 T13：feature 目录组织与依赖方向约定**成文**且落地；循环依赖检查命令真实执行无发现；`src/components/` 不反向 import `src/features/`（可 grep 断言）。
 - [x] AC-3 T14：theme/sidebar/prefs store + 持久化；刷新后偏好恢复（theme 仅偏好值恢复，无视觉切换 — 裁定 4）；三键直接 localStorage 读写清零（裁定 2）；localStorage 损坏（非法 JSON / 类型错）回退默认值**有测试**；服务端数据零入 store（`src/api`、`features/*/queries.ts` 不写 store，可断言）；侧栏折叠与设置页行为与迁移前等价。
-- [x] AC-4 T16：用户新增/编辑表单走 RHF + Zod；字段级校验与迁移前规则等价（必填/邮箱/唯一/200 字）；提交中禁用防重复；失败保留输入且错误定位到字段；schema 与类型一致；测试覆盖校验失败、服务端错误、提交成功三路径。
+- [x] AC-4 T16：用户新增/编辑表单走 RHF + Zod；字段级校验与迁移前规则等价（必填/邮箱/唯一/200 字）；校验与产出均 trim 后进行，空白边界较迁移前更严格为预期方向（裁定 6）；提交中禁用防重复；失败保留输入且错误定位到字段；schema 与类型一致；测试覆盖校验失败、服务端错误、提交成功三路径。
 - [x] AC-5 T15 核验：四状态组件 + 各自单测仍在位且通过（不重写、不删测试）。
 - [x] AC-6 门禁：`bash scripts/check.sh` 全绿（lint/typecheck/test/build/prettier/!important）附真实输出；既有 197 项不破坏，新增测试数 > 0。
 - [x] AC-7 隔离：五页行为与 BETE-23 验收一致（无回归）；`src/features/` 零命中直接 import mock 数据文件（沿用 BETE-23 AC-6）。
@@ -55,6 +55,9 @@
 2. **T14 迁移范围 → 本任务内迁移完毕，不留 T20**。ShellLayout 侧栏折叠 + settings prefs 三键（`rsl:sidebar-collapsed` / `rsl:theme-mode` / `rsl:table-density`）全部迁到 store。理由：T14 验收（刷新恢复、损坏兜底）必须以真实读写为对象，留到 T20 会形成双数据源且 AC-3 无法落地；L1 §14 中 T20 的「接入 Zustand」在本任务完成后退化为核验。迁移须行为等价（即时生效、刷新恢复），迁移后 `src/` 中对这三键的直接 localStorage 读写应为零。
 3. **T16 迁移策略 → 整体替换，不留新旧双轨**。`UserFormModal` 内部实现全部改为 RHF + Zod（antd 仅作受控 UI 组件保留外观），删除 antd Form + rules 校验逻辑；以迁移前规则为行为锚（必填 / 邮箱格式 / 用户名唯一排除自身 / 备注 ≤200 字），提交中禁用防重复、失败保留输入、错误定位到字段。
 4. **theme store 边界 → 只存偏好占位，不做切换实现**。L2 无暗色模式（深色仅侧栏/代码面板自定义 CSS，antd 保持浅色主题）；store 持久化 `themeMode: 'light' | 'system'`（沿用 `features/settings/prefs.ts` 现类型）并支持恢复，不实现暗色渲染切换；AC-3 的「偏好恢复」指值恢复，不含视觉变化。
+5. **依赖白名单补录 → `@hookform/resolvers` 豁免入册**（终验 2026-12-15，reviewer minor）：issue 白名单原仅 zustand / react-hook-form / zod，但 T16 目标明写「Zod schema + `zodResolver`」，该包为其官方载体，dev 提交已声明理由。白名单以此回写为：`zustand`（T14）+ `react-hook-form` / `zod` / `@hookform/resolvers`（T16），后续不按违规依赖追究。
+6. **T16 trim 行为锚**（终验，reviewer minor）：校验与提交产出均在 trim 后进行（`z.string().trim()`）。锚 = 主路径错误文案与迁移前 antd rules 逐字对齐；空白边界（纯空白用户名、尾随空格原样提交）较迁移前更严格为**预期方向**，记入 AC-4，防后续被当回归。
+7. **侧栏「默认折叠」即时生效为预期改进**（终验，reviewer minor）：设置页开关经共享 store 即时作用于当前 Shell（迁移前仅写 localStorage、只影响新会话初始值），持久化与刷新恢复语义不变；方向更自洽，终验确认采纳。`prefsStore.ts` 中「影响新会话的初始状态」旧注释由 dev 同步更正（连带 nit：`ROLE_VALUES` 非空收窄消除 `as`，随该注释修正提交一并处理）。
 
 ## 提交节奏
 
@@ -69,7 +72,7 @@
 ## 依赖与风险
 
 - 前置：main @ PR #16（`6429a4e`）。
-- 新依赖：`zustand`（T14）、`react-hook-form` + `zod`（T16），各自提交声明理由。
+- 新依赖（裁定 5 起生效）：`zustand`（T14）、`react-hook-form` + `zod` + `@hookform/resolvers`（T16，zodResolver 官方载体），各自提交声明理由。
 - 风险：
   - T16 迁移改变已验收表单的实现但必须行为等价（AC-4 以现规则为锚）。
   - T14 迁移 localStorage 若漏迁一处会形成双数据源（AC-3 行为等价 + grep 断言兜底）。
