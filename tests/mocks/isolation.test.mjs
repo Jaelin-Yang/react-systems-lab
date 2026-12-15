@@ -1,7 +1,8 @@
 /**
  * BETE-25 / T06 隔离（AC-1 目录就位 + AC-2 零直接 import）。
  *  - src/mocks/{handlers,data,scenarios} 三目录必须存在；
- *  - src/ 下除 mocks 自身与 main.tsx（唯一授权的 MSW 启动点）外，
+ *  - src/ 下除 mocks 自身与 app/providers/initMsw.ts（唯一授权的 MSW 启动点，
+ *    T12 自 main.tsx 迁入 —— main.tsx 现在同样受检）外，
  *    任何 .ts/.tsx 不得 import Mock 数据/handlers/scenarios。
  */
 import { test } from 'node:test';
@@ -12,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
 const MOCKS = path.join(SRC, 'mocks');
+/** 唯一授权的 MSW 启动点（T12：自 main.tsx 迁至 providers/initMsw.ts，懒加载 + DEV 判断）。 */
+const MSW_BOOTSTRAP = path.join(SRC, 'app', 'providers', 'initMsw.ts');
 
 test('AC-1：handlers / data / scenarios 三目录就位', async () => {
   for (const dir of ['handlers', 'data', 'scenarios']) {
@@ -20,7 +23,7 @@ test('AC-1：handlers / data / scenarios 三目录就位', async () => {
   }
 });
 
-/** 递归收集 src/ 下全部 .ts/.tsx（排除 mocks 自身与 main.tsx 启动点）。 */
+/** 递归收集 src/ 下全部 .ts/.tsx（排除 mocks 自身与 MSW 启动点）。 */
 async function collectSourceFiles(dir) {
   const files = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -28,7 +31,7 @@ async function collectSourceFiles(dir) {
     if (entry.isDirectory()) {
       if (entry.name === 'mocks') continue;
       files.push(...(await collectSourceFiles(fullPath)));
-    } else if (/\.(ts|tsx)$/.test(entry.name) && entry.name !== 'main.tsx') {
+    } else if (/\.(ts|tsx)$/.test(entry.name) && fullPath !== MSW_BOOTSTRAP) {
       files.push(fullPath);
     }
   }
