@@ -152,8 +152,13 @@ test('AC-6: 汉堡 aria-expanded + antd Drawer + 折叠状态持久化', () => {
   assert.match(header, /aria-expanded=\{navOpen\}/, '汉堡按钮暴露展开状态');
   const shell = readSrc('src/app/layouts/ShellLayout.tsx');
   assert.match(shell, /import \{ Drawer \} from 'antd'/, '窄屏用 antd Drawer');
-  assert.match(shell, /localStorage/, '折叠状态持久化');
-  assert.match(shell, /rsl:sidebar-collapsed/, '持久化键存在');
+  // T14：折叠状态经全局 store 持久化（三个 legacy 键读写收敛在 stores/prefsStore）。
+  assert.match(shell, /usePrefsStore/, '折叠状态走全局 store（T14 迁移）');
+  assert.match(shell, /sidebarCollapsed/, '应读 store 的 sidebarCollapsed 字段');
+  assert.ok(
+    !/localStorage\s*\.\s*(getItem|setItem|removeItem)/.test(shell),
+    'ShellLayout 不应再直接读写存储（清零裁定 2）',
+  );
   const sidebar = readSrc('src/app/layouts/Sidebar.tsx');
   assert.match(sidebar, /aria-label=\{toggleLabel\}/, '折叠按钮可访问');
   assert.match(sidebar, /Tooltip/, '折叠态图标有 Tooltip');

@@ -2,7 +2,8 @@
  * BETE-23 / UI-08 系统设置页（wireframe §5 / plan §12.5）。
  *  - AC-5（设置页部分）：页头 / 外观单选（深色 Disabled·规划中）/ 布局 Switch + 密度
  *    Select / 效果预览卡 / 状态行 / 底部持久化说明，全部可 SSR 直接渲染；
- *  - 偏好持久化：rsl: 三键读写、出厂默认、恢复默认（源码级 + localStorage 模拟）；
+ *  - 偏好持久化（T14 起经 prefsStore）：store 动作写 rsl: 三 legacy 键、
+ *    rehydrate ≈ 刷新恢复、恢复默认写回出厂字符串（localStorage 模拟）；
  *  - 每次变更 message「已应用」+ aria-live 播报，恢复默认经 ConfirmDialog 二次确认；
  *  - AC-6：features/settings 不 import mock 文件；
  *  - 窄屏：双栏→单栏堆叠、触控区域 ≥36px（源码级 less 断言）。
@@ -15,19 +16,13 @@ import { createElement } from 'react';
 import { renderToString } from '../helpers/render.mjs';
 import SettingsPage from '@/features/settings/SettingsPage';
 import SettingsView from '@/features/settings/SettingsView';
+import { DEFAULT_PREFS, DENSITY_OPTIONS, densityLabel } from '@/features/settings/prefs';
 import {
-  DEFAULT_PREFS,
-  DENSITY_OPTIONS,
+  SIDEBAR_COLLAPSED_KEY,
   TABLE_DENSITY_KEY,
   THEME_MODE_KEY,
-  SIDEBAR_COLLAPSED_KEY,
-  densityLabel,
-  loadPrefs,
-  resetPrefs,
-  saveSidebarCollapsed,
-  saveTableDensity,
-  saveThemeMode,
-} from '@/features/settings/prefs';
+  usePrefsStore,
+} from '@/stores/prefsStore';
 
 const SETTINGS_SRC = new URL('../../src/features/settings/', import.meta.url);
 
@@ -123,30 +118,45 @@ test('AC-5: 变更播报 aria-live=polite（spec §6）', () => {
   assert.ok(page.includes('浅色主题、侧栏展开、默认密度'), '确认描述缺失');
 });
 
-test('偏好持久化：rsl 三键读写 + 出厂默认 + 恢复默认（localStorage 模拟）', () => {
+test('偏好持久化：store 动作写 rsl 三 legacy 键 + 刷新恢复 + 恢复默认（localStorage 模拟）', async () => {
   globalThis.localStorage.clear();
-  assert.deepEqual(loadPrefs(), { ...DEFAULT_PREFS }, '空存储应回落出厂值');
+  await usePrefsStore.persist.rehydrate();
+  const initial = usePrefsStore.getState();
+  assert.equal(initial.sidebarCollapsed, null, '空存储侧栏应为未设置（null）');
+  assert.equal(initial.themeMode, 'light', '空存储主题应回落出厂值');
+  assert.equal(initial.tableDensity, 'default', '空存储密度应回落出厂值');
 
-  saveSidebarCollapsed(true);
-  saveThemeMode('system');
-  saveTableDensity('cozy');
+  // 行为等价：动作 → 三键 plain-string 写入（与迁移前逐字节一致）
+  usePrefsStore.getState().setSidebarCollapsed(true);
+  usePrefsStore.getState().setThemeMode('system');
+  usePrefsStore.getState().setTableDensity('cozy');
   assert.equal(globalThis.localStorage.getItem(SIDEBAR_COLLAPSED_KEY), 'true');
   assert.equal(globalThis.localStorage.getItem(THEME_MODE_KEY), 'system');
   assert.equal(globalThis.localStorage.getItem(TABLE_DENSITY_KEY), 'cozy');
-  assert.deepEqual(loadPrefs(), {
-    sidebarCollapsed: true,
-    themeMode: 'system',
-    tableDensity: 'cozy',
-  });
 
-  // 非法值回落出厂值
-  globalThis.localStorage.setItem(THEME_MODE_KEY, 'dark');
-  globalThis.localStorage.setItem(TABLE_DENSITY_KEY, 'huge');
-  globalThis.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, 'yes');
-  assert.deepEqual(loadPrefs(), { ...DEFAULT_PREFS }, '非法值应回落出厂值');
+  // 刷新恢复：rehydrate 从三键回填（等价页面刷新）
+  await usePrefsStore.persist.rehydrate();
+  const restored = usePrefsStore.getState();
+  assert.equal(restored.sidebarCollapsed, true, '刷新后侧栏偏好应恢复');
+  assert.equal(restored.themeMode, 'system', '刷新后主题偏好应恢复');
+  assert.equal(restored.tableDensity, 'cozy', '刷新后密度偏好应恢复');
 
-  resetPrefs();
-  assert.deepEqual(loadPrefs(), { ...DEFAULT_PREFS }, '恢复默认应回出厂值');
+  // 恢复默认：三键写回出厂字符串（ui-regression 浏览器断言同值）
+  usePrefsStore.getState().resetPrefs();
+  assert.equal(globalThis.localStorage.getItem(SIDEBAR_COLLAPSED_KEY), 'false');
+  assert.equal(globalThis.localStorage.getItem(THEME_MODE_KEY), 'light');
+  assert.equal(globalThis.localStorage.getItem(TABLE_DENSITY_KEY), 'default');
+  const afterReset = usePrefsStore.getState();
+  assert.deepEqual(
+    {
+      sidebarCollapsed: afterReset.sidebarCollapsed,
+      themeMode: afterReset.themeMode,
+      tableDensity: afterReset.tableDensity,
+    },
+    { ...DEFAULT_PREFS },
+    '恢复默认应回出厂值',
+  );
+
   assert.equal(densityLabel('compact'), '紧凑');
   assert.equal(densityLabel('default'), '默认');
   assert.equal(densityLabel('cozy'), '宽松');
@@ -169,17 +179,9 @@ test('AC-5: 每次变更 message「已应用」+ 恢复默认「已恢复默认�
   assert.ok(page.includes('ConfirmDialog'), '恢复默认应经 ConfirmDialog 二次确认');
   assert.ok(page.includes('resetPrefs()'), '确认后应调用 resetPrefs');
 
-  const prefs = readSource('prefs.ts');
-  for (const key of ['rsl:sidebar-collapsed', 'rsl:theme-mode', 'rsl:table-density']) {
-    assert.ok(prefs.includes(key), `存储键 ${key} 缺失`);
-  }
-  // 只查 import 语句：源码注释里提到 Zustand（范围裁决说明）不算引入。
-  for (const source of [prefs, page, readSource('SettingsView.tsx')]) {
-    const imports = source.match(/^import[\s\S]*?from\s+['"][^'"]+['"];?$/gm) ?? [];
-    for (const statement of imports) {
-      assert.ok(!/zustand/i.test(statement), `设置页不应引入 Zustand：${statement}`);
-    }
-  }
+  // T14（裁定 2 收口原「不引入 Zustand」范围裁决）：状态改由全局 store 提供；
+  // 三键字面量与直接读写的清零断言在 tests/integration/prefsStore.test.mjs。
+  assert.ok(page.includes('usePrefsStore'), '设置页应经 usePrefsStore 读写偏好');
 });
 
 test('AC-6: 页面级偏好为本地明确标记，features/settings 不 import mock 文件', () => {

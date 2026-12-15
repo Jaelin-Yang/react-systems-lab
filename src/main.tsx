@@ -1,21 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ConfigProvider } from 'antd';
-import { RouterProvider } from 'react-router';
 import router from '@/app/router';
-import { antdTheme } from '@/theme/antdTheme';
+import AppProviders from '@/app/providers/AppProviders';
 import '@/styles/tokens.css';
 import '@/styles/global.css';
 
-// dev 专属：启动 MSW Mock（生产构建不含此分支；VITE_ENABLE_MSW=false 可关闭）
-if (import.meta.env.DEV) {
-  void import('./mocks/start').then(({ startMock }) => startMock());
-}
-
+// main.tsx 只做组合：Provider 顺序与职责见 AppProviders（T12）。
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ConfigProvider theme={antdTheme}>
-      <RouterProvider router={router} />
-    </ConfigProvider>
+    <AppProviders router={router} />
   </StrictMode>,
 );

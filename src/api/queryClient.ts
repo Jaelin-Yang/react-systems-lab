@@ -78,3 +78,10 @@ export function createQueryClient(overrides: QueryClientConfig = {}): QueryClien
     },
   });
 }
+
+/**
+ * 应用单例（T12）：AppProviders 挂载这一实例（策略仍全部来自本文件）。
+ * 测试渲染后 `appQueryClient.clear()` 取消 gcTime 定时器 —— SSR 渲染会建 Query
+ * 并挂 5min gc 定时器，不清会拖住 node 事件循环（同 queries.test.mjs 的 client.clear()）。
+ */
+export const appQueryClient = createQueryClient();
