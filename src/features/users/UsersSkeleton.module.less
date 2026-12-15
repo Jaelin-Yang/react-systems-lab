@@ -1,0 +1,59 @@
+/* 列表骨架（与表格卡同 chrome，加载完成不发生布局跳动，AC-1）。 */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.head {
+  display: grid;
+  /* 网格模板由 UsersSkeleton 内联注入（与 buildUserColumns 列宽同源，
+     操作列 190fr，加载完成切表格不跳列）；fr + minmax(0) 让轨道按可用
+     宽度等比收缩，窄容器不把 document 撑出横向滚动。 */
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.headCell {
+  white-space: nowrap;
+  /* 轨道可收缩到 0：单元格不得以 min-content 撑破轨道。 */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.row {
+  padding: var(--space-2) 0;
+}
+
+/* <768px：与移动 3 列策略一致（用户名/状态/操作）——
+   轨道模板内联注入（1fr 100px 150px），这里只降列隐藏次要表头。 */
+@media (max-width: 767px) {
+  .headCell:nth-child(2),
+  .headCell:nth-child(3),
+  .headCell:nth-child(5) {
+    display: none;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -1,0 +1,45 @@
+/* 列表骨架（与表格卡同 chrome，加载完成不发生布局跳动）。 */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* 网格模板由 VIRTUAL_GRID 内联注入（与虚拟列表同源）；
+   overflow-x 兜底：窄屏轨道总宽超出卡宽时骨架表头自滚动、不撑破卡片。 */
+.head {
+  display: grid;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.headCell {
+  white-space: nowrap;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.row {
+  padding: var(--space-2) 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

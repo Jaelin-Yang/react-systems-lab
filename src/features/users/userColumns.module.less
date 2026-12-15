@@ -1,0 +1,24 @@
+/* 表格单元格排布（spec §4.2 行高/对齐统一）。 */
+.usernameCell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.usernameText {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.time {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.actionRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}

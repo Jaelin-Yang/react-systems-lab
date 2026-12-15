@@ -1,0 +1,90 @@
+/* 趋势图卡：与统计卡同款面板（1px 边框 + --shadow-sm，圆角 8）。 */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* 卡内标题 16/600（spec §3.5）；h2 承载区块标题层级。 */
+.title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* 图例：图上方右对齐、12px（spec §5.2 图表规范）。 */
+.legend {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 图例色条：主系列 --blue-600（#2563EB）；次系列 #93C5FD 无独立 token，按 spec §5.2 色值直写。 */
+.swatch {
+  width: 12px;
+  height: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.swatchMain {
+  background: var(--blue-600);
+}
+
+.swatchSecondary {
+  background: #93c5fd;
+}
+
+/* 图表容器（spec §4.3）：高度固定 320/280/240，宽度自适应；
+ * 虚线框标示懒加载占位区，T17 图表库挂载于此，任何状态不塌陷。 */
+.chartArea {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 320px;
+  padding: 0 var(--space-3);
+  overflow: auto;
+  background: var(--gray-50);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.placeholder {
+  max-width: 480px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+@media (max-width: 1199px) {
+  .chartArea {
+    height: 280px;
+  }
+}
+
+@media (max-width: 767px) {
+  .chartArea {
+    height: 240px;
+  }
+}

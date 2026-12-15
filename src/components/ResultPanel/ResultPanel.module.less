@@ -1,0 +1,69 @@
+/* 深色结果面板（spec §5.2 ResultPanel：深色色板 §2.3、圆角 8、内边距 16）。 */
+.resultPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  color: var(--panel-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+/* 指标行：桌面 4 列；线框窄屏 2×2（spec §4.2 / 线框「指标行 2×2」）。 */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.metric {
+  margin: 0;
+  min-width: 0;
+}
+
+.metricLabel {
+  color: var(--panel-text-dim);
+  font-size: var(--font-size-xs);
+}
+
+.metricValue {
+  margin: 0;
+  color: var(--panel-text);
+  font-size: var(--font-size-xl); /* 24px（线框指标数值 24/600） */
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.content {
+  color: var(--panel-text);
+  font-size: var(--font-size-base);
+}
+
+.empty {
+  margin: 0;
+  color: var(--panel-text-dim);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+@media (max-width: 767px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

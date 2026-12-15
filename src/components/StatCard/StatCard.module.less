@@ -1,0 +1,44 @@
+/* 统计卡（spec §5.2）：内边距 16、圆角 8、--shadow-sm + 1px 边框；四卡等高由网格拉伸保证。 */
+.statCard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 40×40 语义图标块；底色/文字色由内联语义 token 注入（spec §5.2）。 */
+.iconBlock {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  font-size: var(--font-size-md);
+  border-radius: var(--radius-md);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* 指标名：14px 次要色，数值优先（spec 12.5「统计卡片优先展示数值」）。 */
+.label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+}
+
+/* 数值：30/600，等宽数字（spec §2.5 / §5.2）。 */
+.value {
+  color: var(--color-text);
+  font-size: var(--font-size-2xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}

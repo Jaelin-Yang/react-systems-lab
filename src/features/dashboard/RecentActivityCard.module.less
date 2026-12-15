@@ -1,0 +1,89 @@
+/* 最近活动卡：与趋势图卡同款面板。 */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.body {
+  min-height: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-base);
+}
+
+/* 状态点：颜色仅作辅助，事件文字恒在（spec §6 非颜色提示）。 */
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--color-default);
+  border-radius: 50%;
+}
+
+.dot[data-tone='success'] {
+  background: var(--color-success);
+}
+
+.dot[data-tone='info'] {
+  background: var(--color-info);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text);
+}
+
+.actor {
+  font-weight: 600;
+}
+
+.time {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+/* 「全部 ›」箭头：展开后转向下（收起视图）。 */
+.chevron {
+  margin-left: var(--space-1);
+}
+
+.chevronExpanded {
+  margin-left: var(--space-1);
+  transform: rotate(90deg);
+}
