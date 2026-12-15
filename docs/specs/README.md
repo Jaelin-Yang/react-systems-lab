@@ -24,6 +24,7 @@ L3  docs/specs/<ISSUE-KEY>/      任务级规格，随代码同 PR 更新
 1. **dev**：每个原子提交后，整体覆盖重写 `STATUS.md`（≤5 行：当前步骤/提交 hash/测试数/下一步）。裁定类结论 → 改 `spec.md` 并随代码同提交。
 2. **qa / reviewer**：只读。发现的问题写进 issue 评论（一行结论），修复由 dev 回写 spec.md 裁定区。
 3. **tech-lead**：终验通过后覆盖 `STATUS.md` 为最终态（`state: done` + PR 号 + 终态数据）。
+4. **交接（硬规则）**：任何"完成/请接力"评论必须以**结构化 mention 接力块**结尾（模板见文末附录「接力块」）。纯文本 `@qa` 不触发接力，视为未完成交接。
 
 ### 单任务单 run（防上下文超限）
 
@@ -70,4 +71,22 @@ L3  docs/specs/<ISSUE-KEY>/      任务级规格，随代码同 PR 更新
 ## 依赖与风险
 ```
 
-开单时由 tech-lead 同步创建 `docs/specs/<ISSUE-KEY>-<slug>/{spec.md,STATUS.md}`（STATUS 初始 `state: ready`），与 issue 描述保持一致。
+开单时由 tech-lead 同步创建 `docs/specs/<ISSUE-KEY>-<slug>/{spec.md,STATUS.md}`（STATUS 初始 `state: ready`），与 issue 描述保持一致。描述的「约束」段必须包含接力块规则（见附录）。
+
+## 附录：接力块（Handoff Block）模板
+
+Multica 只识别结构化 mention `[@名字](mention://agent/<UUID>)`；纯文本 `@qa` **不会**触发接力，曾造成 36 分钟流水线空等。完成评论的最后一行必须是下表中对应角色的接力块，**原样复制粘贴，勿手打**：
+
+| 目标角色  | 接力块（复制此行）                                                   |
+| --------- | -------------------------------------------------------------------- |
+| dev       | `[@dev](mention://agent/3aacefa9-03ed-46cb-8e01-007681e636e0)`       |
+| qa        | `[@qa](mention://agent/7b94af27-b1c1-452a-9aae-a7ce4ad96620)`        |
+| reviewer  | `[@reviewer](mention://agent/c0e1abdc-b342-4864-b2c1-d00994e3a36b)`  |
+| tech-lead | `[@tech-lead](mention://agent/cb8b1e3e-d2f9-4e98-a7ad-745b08ad37f6)` |
+| docs      | `[@docs](mention://agent/8daee77f-aa0d-484b-a482-8c678f3d44c9)`      |
+
+配套规则：
+
+1. **评论缺块即缺陷**：qa/reviewer 发现上一棒评论没有接力块，一行评论指出即可，不重复劳动。
+2. **看门狗兜底**：编排者监控到「issue 非终态 + 无活跃 run + 最新评论无 `mention://`」时，5 分钟内用 `bash scripts/nudge.sh <ISSUE-KEY> <角色>` 补发接力，不等人工发现。
+3. **multica 缺陷上报**：CLI 无 `--mention` 参数（`comment add --help` 已确认），已列为上游 feature request；在补齐前以本附录为唯一真源。
