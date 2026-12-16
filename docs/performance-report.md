@@ -14,7 +14,7 @@
 | 分支     | `feat/perf-phase5`（基线 main @ `a079977`，测试基线 248/248） |
 | 数据     | MSW 确定性 Mock（BETE-28，5,000+ 行），无真实网络             |
 
-后续阶段补充：浏览器与设备（T23 手工测量；T22 为 node:test 无浏览器环境，dev/prod 差异见 T22 节）、`rollup-plugin-visualizer` 输出（T24）。
+后续阶段补充：`rollup-plugin-visualizer` 输出（T24）与终版汇总（T25）。T22/T23 渲染测量均为 node:test 无浏览器环境（dev 构建采样，dev/prod 差异见 T22 节），三态行为锚由 headless Chrome 浏览器组覆盖。
 
 ## T21 — 首屏 chunk 与路由级分包（2026-12-16）
 
@@ -142,8 +142,56 @@ node --experimental-test-module-mocks --import ./tests/helpers/register.mjs \
 - 耗时数据：本节 `actualDuration` 为 **React dev 构建**（未压缩 + 额外校验）采样，绝对值偏大且机器相关，只作方向性参考；**生产口径测量路径** = `npm run build && vite preview` + React DevTools Profiler 录制，或 Playground「重复渲染」实验（`performance.now()` 计时，纯函数 render 计数与耗时对照）。
 - 波动与限制：单机单次采样不作普遍结论（口径见报告头）；Profiler 含子组件内部 commit（antd Wave 等），duration 序列长度可 ≥ render 数——断言不依赖它。
 
+## T23 — 筛选/输入链路：先测后改 + 三态核验（2026-12-16）
+
+### 复现步骤
+
+```bash
+npm test          # 全量 258/258（含 tests/integration/filterOptimization.test.mjs，3 个 T23 用例）
+# 单独跑 T23：
+node --experimental-test-module-mocks --import ./tests/helpers/register.mjs \
+  --test tests/integration/filterOptimization.test.mjs
+```
+
+### 三态核验（AC-3：滚动 / 筛选 / 空数据）
+
+本阶段对列表链路的唯一代码改动是给 `VirtualProductList` 默认导出加 memo 边界（见下），三态行为零改动；全部沿用 BETE-28 已验收锚点回归，check.sh 全绿：
+
+| 状态   | 锚点测试                                                                                                                                                                                                                                                                                                                                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 滚动   | `products.test.mjs`「虚拟列表 — 窗口化渲染 + 滚动高度占位（防塌陷）」「虚拟列表网格同源（渲染级）+ 行高常量」；`products-browser.test.mjs`「虚拟列表对比区 768 断点 — 高度不塌陷/表头不错位/窗口化」「视口 1440→390 切换 — …虚拟列表降 4 列 + min-height 兜底」                                                                                          |
+| 筛选   | `products-browser.test.mjs`「模式切换保留筛选条件与结果（行为实测，1440）」「搜索无匹配 → 空态 → 清除筛选恢复（异常路径，1440）」；`users-browser.test.mjs`「防抖搜索 — 输入即回显、300ms 内计数不变、防抖后过滤（行为实测，1440）」「角色筛选后自动回第 1 页（行为实测，1440）」；防抖 effect 等值守卫（`users.test.mjs` / `products.test.mjs` 源码级） |
+| 空数据 | `products.test.mjs`「空态与错误态」（filtered/blank/virtual/error 四路径）；`users.test.mjs`「筛选无结果 → 表格内『无匹配用户』+ 清除筛选」「无数据且无筛选 →『暂无用户』+ 新建用户」                                                                                                                                                                    |
+
+浏览器组锚点为 headless Chrome（CDP，1440/768/390 视口）真实行为实测；node:test 组锚点为 SSR/源码级断言。两组均在 `bash scripts/check.sh` 内执行，无并发。
+
+### 筛选链路架构事实（useDeferredValue 判定依据）
+
+- **筛选/排序在服务端**：`keywordInput`（每次键击）→ 300ms 防抖 → `keyword` → Query Key（`q`/`category`/`status`/`page`…）→ MSW HTTP 过滤排序。客户端**零 O(n) 过滤/排序计算**，不存在可延迟的昂贵派生值。
+- `keywordInput` 只喂受控 Input 的 `value`（`onKeywordChange={setKeywordInput}`）；列表消费的是 Query 数据，键击期间 `products` 引用不变。
+- 结论：**`useDeferredValue` 已测不适用**（无目标值）——源码级断言固化在 `filterOptimization.test.mjs` 第 3 例（listParams useMemo、`q: keyword.trim()`、防抖 300ms、四个筛选相关文件零 `useDeferredValue`）。
+
+### 成对测量（问题场景 → Profiler 测量 → 优化 → 复测）
+
+测量对象：键击 → 父级重渲染 → 虚拟列表以相同 props 重建元素，重建量以 `renderNameCell` 计数代理计量（每次渲染一行调用一次，同 T22 口径）。数据量 5,284 行（`createProductSeed()` 确定性种子，与 MSW 同源）。
+
+| 场景（同输入、同驱动）       | 键击窗口行重建 | 键击期 Profiler actualDuration（dev，ms） |
+| ---------------------------- | -------------: | ----------------------------------------- |
+| 优化前（命名导出，每次键击） |   **11 行/键** | ~0.2–9.6（5 键合计 55 行）                |
+| 优化后（`memo` 默认导出）    |     **0 行** ✓ | ~0.006–0.007（bailout）                   |
+
+- 挂载分解（优化前）：`[17, 28, 28]`——首帧按 `initialRect`（640px）算 17 行窗口，virtualizer 测量收敛为 11 行；键击期窗口稳定 11 行/键（5 键逐键等量，断言「每键全量重建」）。
+- Profiler 采样（优化前，含挂载）：`[85.858, 15.146, 1.008, 9.296, 0.200, 7.773, 9.024, 9.566, 7.629]`；优化后：`[31.196, 11.657, 0.343, 0.007, 0.007, 0.006, 0.006, 0.006]`。
+- **优化**：`VirtualProductList.tsx` 默认导出改 `export default memo(VirtualProductList)`（命名导出保留未 memo 实现作测试对照，同 T22 模式）。真实页面键击期间三个 props 引用均稳定：`products`（Query 数据，防抖后才变）、`isMobile`（state）、`onDetail={setDrawerProduct}`（setState 函数）→ memo 可 bailout。
+- 对比记录条件：数据量 5,284 行；设备 macOS 26.7.4 x86_64 / Node v26.13.1；浏览器——本节数字为 node:test（无浏览器，domShim 模拟视口）dev 构建采样，三态行为由上述 headless Chrome 锚点覆盖；单机单次采样不作普遍结论。
+
+### 已测不做记录（裁定 1/4）
+
+| 候选优化                         | 实测                               | 结论                         |
+| -------------------------------- | ---------------------------------- | ---------------------------- |
+| `useDeferredValue(keywordInput)` | 架构上无目标值（服务端过滤，见上） | **不适用（已测无收益前提）** |
+
 ## 待续
 
-- **T23**：筛选链路 deferred 优化（或「已测无收益」）+ 滚动/筛选/空态三态核验。
 - **T24**：`rollup-plugin-visualizer` 输出 + chunk 审查 + 重复依赖/polyfill 结论。
 - **T25**：补齐环境（浏览器/设备）、测量步骤、波动与限制、未解决问题，形成终版对照。

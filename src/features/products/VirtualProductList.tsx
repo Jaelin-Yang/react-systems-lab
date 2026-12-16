@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Product } from '@/api/products';
@@ -94,7 +94,7 @@ function buildRowCells(
  *   任何断点不得塌陷（spec §4.3）；
  * - SSR：initialRect 让首帧即按 640px 视口算出渲染窗口（不等 ResizeObserver）。
  */
-function VirtualProductList({ products, isMobile, onDetail }: VirtualProductListProps) {
+export function VirtualProductList({ products, isMobile, onDetail }: VirtualProductListProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   const virtualizer = useVirtualizer({
@@ -180,4 +180,7 @@ function VirtualProductList({ products, isMobile, onDetail }: VirtualProductList
   );
 }
 
-export default VirtualProductList;
+// T23：键击只改 keywordInput（受控回显），列表 props（products/isMobile/onDetail）
+// 引用不变 → memo bailout，避免每次键击重建窗口行（成对实测见
+// docs/performance-report.md T23；命名导出保留为未 memo 实现供测试对照）。
+export default memo(VirtualProductList);
