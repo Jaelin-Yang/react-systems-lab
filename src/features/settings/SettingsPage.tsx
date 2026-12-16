@@ -1,8 +1,11 @@
 import { useCallback, useState } from 'react';
 import { message } from 'antd';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 import ConfirmDialog from '@/components/ConfirmDialog/ConfirmDialog';
-import { usePrefsStore } from '@/stores/prefsStore';
+import { DEFAULT_PREFS, usePrefsStore } from '@/stores/prefsStore';
 import SettingsView from './SettingsView';
+import { settingsPrefsSchema, type SettingsPrefsValues } from './settingsPrefsSchema';
 import type { SettingsPrefs, TableDensity, ThemeMode } from './prefs';
 
 /** 播报时间戳（HH:mm:ss）：让 aria-live 内容随每次变更而变化，读屏才会重播。 */
@@ -13,11 +16,12 @@ function announceStamp(): string {
 }
 
 /**
- * 系统设置页面容器（UI-08，wireframe §5）：
- * - 偏好即时生效并持久化 localStorage（T14 起经 prefsStore，键值语义见 store），
- *   无保存按钮（范围裁决：避免「已修改未保存」双态）；
+ * 系统设置页面容器（UI-08，wireframe §5；T20 裁定 4）：
+ * - 表单走 RHF + Zod：单一 settingsPrefsSchema + 单 useForm（类型与校验同源），
+ *   无提交按钮 —— 字段变更 setValue + trigger，校验通过即写 prefsStore（改动即生效）；
+ * - 视图仍以 store 为单一事实源（与 Shell 侧栏同 store 联动），持久化见 prefsStore；
  * - 每次变更 antd message「已应用」（2s）+ aria-live 播报；
- * - 「恢复默认」经 ConfirmDialog 二次确认后回出厂值。
+ * - 「恢复默认」= form.reset(DEFAULT_PREFS) + store 重置（ConfirmDialog 二次确认）。
  */
 function SettingsPage() {
   const sidebarCollapsed = usePrefsStore((s) => s.sidebarCollapsed);
@@ -37,42 +41,67 @@ function SettingsPage() {
     tableDensity,
   };
 
+  // T20 裁定 4：单 useForm、不做整体提交（会引入提交按钮、
+  // 改变 UI-08 已验收交互）。resolver 挂单一 schema，mode onChange 仅影响
+  // setValue 的默认校验时机（本页校验显式走 trigger）。
+  const { setValue, trigger, reset, watch } = useForm<SettingsPrefsValues>({
+    resolver: zodResolver(settingsPrefsSchema),
+    defaultValues: prefs,
+    mode: 'onChange',
+  });
+
   /** 变更已应用的统一反馈：message 2s + aria-live 播报（播报带时间戳保证内容变化）。 */
   const announceApplied = useCallback(() => {
     setAnnouncement(`已应用 ${announceStamp()}`);
     message.success({ content: '已应用', duration: 2 });
   }, []);
 
+  // 裁定 4 通路（三字段同构，字段名具体化以便 watch 按字面量收窄类型）：
+  // antd 控件 onChange → setValue + trigger → 校验通过才写 store（watch 读回生效值）。
   const handleThemeChange = useCallback(
     (mode: ThemeMode) => {
-      setThemeMode(mode);
-      announceApplied();
+      setValue('themeMode', mode);
+      void trigger('themeMode').then((valid) => {
+        if (!valid) return;
+        setThemeMode(watch('themeMode'));
+        announceApplied();
+      });
     },
-    [setThemeMode, announceApplied],
+    [setValue, trigger, watch, setThemeMode, announceApplied],
   );
 
   const handleSidebarCollapsedChange = useCallback(
     (collapsed: boolean) => {
-      setSidebarCollapsed(collapsed);
-      announceApplied();
+      setValue('sidebarCollapsed', collapsed);
+      void trigger('sidebarCollapsed').then((valid) => {
+        if (!valid) return;
+        setSidebarCollapsed(watch('sidebarCollapsed'));
+        announceApplied();
+      });
     },
-    [setSidebarCollapsed, announceApplied],
+    [setValue, trigger, watch, setSidebarCollapsed, announceApplied],
   );
 
   const handleDensityChange = useCallback(
     (density: TableDensity) => {
-      setTableDensity(density);
-      announceApplied();
+      setValue('tableDensity', density);
+      void trigger('tableDensity').then((valid) => {
+        if (!valid) return;
+        setTableDensity(watch('tableDensity'));
+        announceApplied();
+      });
     },
-    [setTableDensity, announceApplied],
+    [setValue, trigger, watch, setTableDensity, announceApplied],
   );
 
   const handleReset = useCallback(() => {
+    // 裁定 4：恢复默认 = form.reset(defaultValues) + store 重置。
+    reset(DEFAULT_PREFS);
     resetPrefs();
     setResetOpen(false);
     setAnnouncement(`已恢复默认 ${announceStamp()}`);
     message.success({ content: '已恢复默认', duration: 2 });
-  }, [resetPrefs]);
+  }, [reset, resetPrefs]);
 
   return (
     <>

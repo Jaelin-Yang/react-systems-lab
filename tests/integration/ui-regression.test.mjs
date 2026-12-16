@@ -7,8 +7,8 @@
  *    侧栏宽度与汉堡可见性符合 spec §4 断点、无可访问名称缺失的可见交互元素；
  *  - 对比度抽样（1440）：h1 / 正文 / 选中导航 / 首个主按钮 WCAG ratio ≥ 4.5；
  *  - 键盘焦点：Tab → skip-link 可见且 2px 实线焦点环，继续 Tab 焦点进入页面；
- *  - 设置页交互：单选 / Switch / Select 即时生效 + localStorage 持久化 +
- *    message 反馈 + 恢复默认二次确认；390 触控区域 ≥36px；
+ *  - 设置页交互：单选 / Switch / Select 即时生效（含侧栏联动到 Shell aside）+
+ *    localStorage 持久化 + message 反馈 + 恢复默认二次确认；390 触控区域 ≥36px；
  *  - reduced-motion：emulate 后 transition-duration 收敛到 0.01ms。
  *
  * 浏览器依赖：本机 Chrome（QA_CHROME_PATH 可覆盖）；缺失时直接失败，不静默跳过。
@@ -384,7 +384,7 @@ describe('UI-08 五页多视口回归（headless Chrome + CDP）', () => {
   );
 
   test(
-    'AC-5: 设置页交互 — 即时生效 + localStorage 持久化 + message 反馈 + 恢复默认二次确认',
+    'AC-5: 设置页交互 — 即时生效（含侧栏联动）+ localStorage 持久化 + message 反馈 + 恢复默认二次确认',
     { timeout: 180_000 },
     async (t) => {
       await openShellPage(session, BASE_URL, '/settings', REGRESSION_VIEWPORTS.desktop1440);
@@ -434,6 +434,16 @@ describe('UI-08 五页多视口回归（headless Chrome + CDP）', () => {
       t.diagnostic(`侧栏折叠后: ${JSON.stringify(collapseState)}`);
       assert.ok(collapseState.preview, '预览卡侧栏应显示「折叠」');
       assert.ok(collapseState.mini, '迷你侧栏示意应切换为折叠形态');
+
+      // 侧栏联动（AC-5）：设置页 Switch 与 Shell 头部按钮写同一 store ——
+      // 即时生效不止预览卡，实际 aside 应同步折叠（1440 → 64px）。
+      await waitFor(
+        () =>
+          session.evaluate(
+            `Math.round(document.querySelector('aside')?.getBoundingClientRect().width ?? -1) === 64`,
+          ),
+        { label: 'Shell 侧栏联动折叠到 64px' },
+      );
 
       // 密度：Select 选「紧凑」（rc-select 在 root 上监听 mousedown 开下拉）
       await session.evaluate(`(() => {
@@ -499,6 +509,14 @@ describe('UI-08 五页多视口回归（headless Chrome + CDP）', () => {
               ` && localStorage.getItem('rsl:table-density') === 'default'`,
           ),
         { label: '三键回出厂值' },
+      );
+      // 联动复位（AC-5）：恢复默认后 aside 同步回到 1440 展开态 220px。
+      await waitFor(
+        () =>
+          session.evaluate(
+            `Math.round(document.querySelector('aside')?.getBoundingClientRect().width ?? -1) === 220`,
+          ),
+        { label: '恢复默认后侧栏联动回 220px' },
       );
       await waitFor(
         () =>
