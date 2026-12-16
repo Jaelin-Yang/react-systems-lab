@@ -97,6 +97,12 @@ function DashboardPage() {
     setRange(next);
   }, []);
 
+  // T22：稳定引用是 memo(RecentActivityCard) 的前提 —— 内联箭头每次渲染
+  // 都是新函数，会击穿 memo（成对实测见 docs/performance-report.md T22）。
+  const handleToggleActivity = useCallback(() => {
+    setActivityExpanded((prev) => !prev);
+  }, []);
+
   // 仅重拉图表区（线框「重试仅重拉图表」）；empty 态重新加载同此路径。
   // 依赖用解构出的稳定 refetch（BETE-29 AC-4），不再依赖每渲染新建的查询对象。
   const handleRetryTrend = useCallback(() => {
@@ -124,7 +130,7 @@ function DashboardPage() {
       overviewError={overviewError}
       activityItems={activitiesQuery.data ?? []}
       activityExpanded={activityExpanded}
-      onToggleActivity={() => setActivityExpanded((prev) => !prev)}
+      onToggleActivity={handleToggleActivity}
       onRefresh={handleRefresh}
       onRangeChange={handleRangeChange}
       onRetryTrend={handleRetryTrend}

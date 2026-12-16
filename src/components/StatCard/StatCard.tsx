@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { STATUS_TONE_VARS } from '@/components/StatusTag/statusTone';
 import type { StatusTone } from '@/components/StatusTag/StatusTag';
@@ -26,8 +27,13 @@ interface StatCardProps {
  * 统计卡（spec §5.2）：40×40 语义图标块 + 三行文字（指标名 / 数值 / 趋势）。
  * 内边距 16、圆角 8、--shadow-sm + 1px 边框；卡片默认不可点。
  * 趋势涨跌颜色由页面按指标语义传入（组件不感知业务）。
+ *
+ * T22（BETE-31 AC-2）：纯展示、props 全为值/稳定引用 → memo 化。
+ * 实测（docs/performance-report.md T22）：父级 5 次无关更新下
+ * 4 张卡 render 24 → 4（仅挂载）。命名导出保留未 memo 实现供
+ * 渲染计数对照测试（tests/integration/renderOptimization.test.mjs）。
  */
-function StatCard({ label, value, icon, tone, trend }: StatCardProps) {
+export function StatCard({ label, value, icon, tone, trend }: StatCardProps) {
   const { color, backgroundColor } = STATUS_TONE_VARS[tone];
   const iconStyle: CSSProperties = { color, backgroundColor };
 
@@ -47,4 +53,4 @@ function StatCard({ label, value, icon, tone, trend }: StatCardProps) {
   );
 }
 
-export default StatCard;
+export default memo(StatCard);

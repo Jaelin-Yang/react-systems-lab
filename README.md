@@ -245,12 +245,13 @@ setUnauthorizedHandler(() => {
   - [request-governance.md](./docs/request-governance.md) — 请求治理实验原理与边界：缓存 / 去重 / 并发限制三方区分、指标来源与本地模拟边界
   - [query-key-convention.md](./docs/query-key-convention.md) — TanStack Query Key 组织约定（结构、参数进 Key、失效范围）
   - [feature-boundaries.md](./docs/feature-boundaries.md) — Feature 边界与依赖方向约定（单向依赖，由 `featureBoundaries.test.mjs` 测试强制）
+  - [performance-report.md](./docs/performance-report.md) — 性能报告：首屏/分包体积、Profiler 渲染测量、筛选链路先测后改、构建分析与波动限制（每条数据附复现步骤）
 
 ## Roadmap
 
 - `v0.1.0` — Engineering foundation：工程底座、请求层、Mock
 - `v0.2.0` — Application architecture：路由、状态管理、业务演示页面
-- `v0.3.0` — Performance lab：性能实验和报告
+- `v0.3.0` — Performance lab：性能实验和[报告](./docs/performance-report.md)
 - `v0.4.0` — Quality engineering：测试、CI 和部署
 - `v1.0.0` — Public release：文档完善、公开 Demo、稳定发布
 
