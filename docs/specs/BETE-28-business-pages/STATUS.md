@@ -2,7 +2,7 @@
 
 ```text
 state: done
-branch: feat/business-pages
-done: T17–T20 业务页面接线 + QA 打回两处 S2 已修 —— ① 防抖 effect keyword 等值守卫（users/products 首载 300ms 分页竞态）② mswReady 首拉门闩（等 MSW SW 接管再发 /api，防旁路真实网络）；check.sh 全绿 238/238
-next: 无（待 QA 复验打回线程）
+branch: feat/business-pages → PR #19
+done: T17–T20 接线 + QA 两处 S2 修复；check.sh ALL PASS 238/238（基线 218 只增不破）；qa 复验通过 + reviewer APPROVED；遗留 3 minor + 2 nit → BETE-29（backlog），工作树 nit 已还原
+next: 无（tech-lead 合并 PR #19 → main 复验 → README 收尾接力 docs）
 ```
