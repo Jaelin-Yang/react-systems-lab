@@ -33,8 +33,10 @@ React Systems Lab 不是后台管理系统，也不是组件库，而是一个**
 | 服务端状态 | TanStack Query                                                  |
 | 客户端状态 | Zustand                                                         |
 | 表单       | React Hook Form + Zod（`zodResolver` 经 `@hookform/resolvers`） |
+| 图表       | ECharts（`echarts/core` 按需注册，趋势图独立 chunk 懒加载）     |
+| 虚拟列表   | TanStack Virtual（`useVirtualizer`）                            |
 | Mock       | MSW                                                             |
-| 测试       | Vitest + React Testing Library                                  |
+| 测试       | node:test（`node --test`，SSR 断言，零测试框架依赖）            |
 | 规范       | ESLint + Prettier                                               |
 
 ## 本地运行
@@ -50,8 +52,11 @@ npm run dev
 npm run build
 npm run preview
 
-# 测试（node --test：组件 / 集成 / acceptance，覆盖 tests/ 全目录）
+# 测试（node --test：组件 / 集成 / acceptance，覆盖 tests/ 全目录；当前基线 238 项）
 npm test
+
+# 统一门禁（lint / typecheck / test / build / prettier / no-!important 一次跑完）
+bash scripts/check.sh
 
 # 代码检查 / 类型检查
 npm run lint
@@ -70,7 +75,7 @@ react-systems-lab/
 │   ├── app/           # 应用壳层：布局与路由 + providers（Provider 组合 / 启动兜底 / MSW 初始化）
 │   ├── api/           # 统一请求层：Axios Client / 错误模型 / 拦截器（见下「请求层与 Mock」）
 │   ├── features/      # 页面（dashboard / users / products / playground / settings）
-│   ├── components/    # 跨页面共享组件（9 个，见下「共享组件」）
+│   ├── components/    # 跨页面共享组件（13 个，见下「共享组件」）
 │   ├── hooks/         # 通用 hooks
 │   ├── mocks/         # MSW Mock：handlers / data / scenarios（仅经 HTTP 暴露）
 │   ├── stores/        # Zustand 全局偏好 store（prefsStore，三键持久化）
@@ -86,15 +91,15 @@ react-systems-lab/
 
 五个页面共用统一应用壳层（`src/app/layouts/`）：固定 Sidebar（展开 220px / 折叠 64px，窄屏 <768px 收为 Drawer 导航）+ sticky Header（64px）+ 主内容区；未知路由有统一 404 页面。路由定义见 `src/app/router/index.tsx`，页面均为 `React.lazy` 分包：
 
-| 路径          | 页面                   | 状态                                |
-| ------------- | ---------------------- | ----------------------------------- |
-| `/`           | Dashboard              | 占位容器（内容由 UI-04 实现）       |
-| `/users`      | 用户管理               | 占位容器（UI-05）                   |
-| `/products`   | 商品管理               | 占位容器（UI-06）                   |
-| `/playground` | Engineering Playground | 占位容器（UI-07）                   |
-| `/settings`   | 系统设置               | 占位容器（UI-08）                   |
-| `*`           | 404 页面               | 已实现                              |
-| `/tokens`     | 设计 Token 展示页      | 已实现（开发预览，不挂在 Shell 内） |
+| 路径          | 页面                   | 状态                                      |
+| ------------- | ---------------------- | ----------------------------------------- |
+| `/`           | Dashboard              | 已实现（真实 API + ECharts 趋势图懒加载） |
+| `/users`      | 用户管理               | 已实现（列表查询 + 增删改 CRUD）          |
+| `/products`   | 商品管理               | 已实现（5,284 条种子数据 + 虚拟列表）     |
+| `/playground` | Engineering Playground | 已实现（请求治理实验工作区）              |
+| `/settings`   | 系统设置               | 已实现（RHF + Zod 偏好表单，改动即生效）  |
+| `*`           | 404 页面               | 已实现                                    |
+| `/tokens`     | 设计 Token 展示页      | 已实现（开发预览，不挂在 Shell 内）       |
 
 ## 共享组件
 
@@ -111,6 +116,10 @@ react-systems-lab/
 | `ConfirmDialog`     | 危险操作确认框：默认焦点在取消；提交中确认 loading 且关闭入口禁用；失败在框内报错**不关闭**        | `open`、`title`、`description?`、`confirmText?`、`cancelText?`、`danger?`、`submitting?`、`error?`、`onConfirm`、`onCancel` |
 | `FilterToolbar`     | 筛选工具条：[控件…][搜索][重置] ……「共 N 条」（`aria-live` 播报）                                  | `children`、`onSearch?`、`onReset?`、`total?`                                                                               |
 | `DetailDrawer`      | 详情抽屉：标题 + 状态 Tag + 两列描述列表 + 底部（关闭 / 编辑）；桌面 480px / 平板 420px / 移动全宽 | `open`、`title`、`status?`、`items: DetailItem[]`（`{ label, value }`）、`onClose`、`onEdit?`                               |
+| `StatCard`          | 统计卡：40×40 语义图标块 + 指标名 / 数值（tabular）/ 可选趋势；卡片默认不可点                      | `label`、`value`、`icon`、`tone`、`trend?: { direction, percent, tone }`                                                    |
+| `TrendBadge`        | 趋势徽标：色 + ▲/▼ + 百分比三重提示（非颜色唯一提示，方向有 sr-only 播报）                         | `direction: 'up' \| 'down'`、`percent`、`tone: 'success' \| 'error' \| 'default'`                                           |
+| `CodeBlock`         | 深色代码 / 日志面板：内置复制按钮；纯文本或日志行（时间 + 级别前缀 + 正文）                        | `title?`、`actions?`、`content?` 与 `lines?: CodeBlockLine[]`（互斥）、`height?`、`emptyText?`                              |
+| `ResultPanel`       | 实验结果面板：状态徽标 + 指标行 + 可视化区（时间线 / 图片栅格）                                    | `title?`、`status?: { label, tone }`、`metrics?: ResultMetric[]`、`children?`、`emptyText?`                                 |
 
 **接入方式**：
 
@@ -120,37 +129,41 @@ react-systems-lab/
 - `ShellLayout` 已用 `PageErrorBoundary` 包住路由 `Outlet`，页面无需自建错误边界。
 - 状态色一律经 `StatusTag` 的 `tone` 映射，页面不得散写状态色值。
 
-**接入示例**（可运行，摘自 `src/features/users/UsersPage.tsx`）：
+**接入示例**（节选，摘自 `src/features/users/UsersView.tsx`；页面采用容器 / 展示层分工 —— 容器 `UsersPage.tsx` 经 `hooks/queries.ts` → `src/api/users.ts` 走 service → MSW HTTP → Query，展示层只收 props）：
 
 ```tsx
-import { Button, Card, message } from 'antd';
-import EmptyState from '@/components/EmptyState/EmptyState';
-import PageHeader from '@/components/PageHeader/PageHeader';
+// 页头：页面唯一 h1，主操作（primary）在前
+<PageHeader
+  title="用户管理"
+  description="管理系统用户账号与权限状态"
+  actions={
+    <Button type="primary" onClick={onCreate}>
+      新增用户
+    </Button>
+  }
+/>;
 
-function UsersPage() {
-  return (
-    <>
-      <PageHeader title="用户管理" description="管理系统用户账号与权限状态" />
-      <Card>
-        <EmptyState
-          title="暂无用户"
-          reason="系统中还没有任何用户，可先创建第一个用户账号。"
-          action={
-            <Button
-              type="primary"
-              onClick={() => message.info('占位页面：新建用户表单由 UI-05 实现')}
-            >
-              新建用户
-            </Button>
-          }
-        />
-      </Card>
-    </>
-  );
-}
+// 表格空态（Table 的 locale.emptyText）：带筛选与不带筛选两种文案
+const emptyText = hasFilters ? (
+  <EmptyState
+    title="无匹配用户"
+    reason="当前筛选条件下没有用户，可清除条件后重新查看。"
+    action={<Button onClick={onClearFilters}>清除筛选</Button>}
+  />
+) : (
+  <EmptyState
+    title="暂无用户"
+    reason="系统中还没有任何用户，可先创建第一个用户账号。"
+    action={
+      <Button type="primary" onClick={onCreate}>
+        新建用户
+      </Button>
+    }
+  />
+);
 ```
 
-更多组件级用法见 `tests/components/*.test.mjs`；接入集成测试见 `tests/integration/pageStates.test.mjs`。
+完整页面（加载骨架 / 错误重试 / 筛选工具条 / 表格 / 弹窗 / 抽屉 / 确认框的组合）见 `src/features/users/UsersView.tsx`。更多组件级用法见 `tests/components/*.test.mjs`；接入集成测试见 `tests/integration/pageStates.test.mjs`。
 
 ## 请求层与 Mock
 
