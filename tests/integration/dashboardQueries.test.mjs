@@ -4,14 +4,21 @@
  *  - range 进 trend Query Key：7d↔30d 切换只换图表缓存条目，
  *    stats 缓存与 dataUpdatedAt 不动（只重拉图表区的缓存层证据）；
  *  - useDashboardRefresh：invalidate dashboard 域 → 三查询全部重拉；
- *  - MSW trend 端点 range 非法值回落 7d（枚举收窄惯例）。
+ *  - MSW trend 端点 range 非法值回落 7d（枚举收窄惯例）；
+ *  - BETE-30 AC-1：stats/activities 失败 → DashboardPage 渲染级行为测试
+ *    （ErrorState role=alert + 点重试触发两查询 refetch）。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { URL } from 'node:url';
 import { createElement } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
+// renderHook 必须先于 react-dom/client 求值：domShim 先于 createRoot 生效
 import { renderHook, waitFor } from '../helpers/renderHook.mjs';
+import { createRoot } from 'react-dom/client';
+import { http, HttpResponse } from 'msw';
+import DashboardPage from '@/features/dashboard/DashboardPage';
 import {
   useDashboardActivitiesQuery,
   useDashboardRefresh,
@@ -160,3 +167,109 @@ test('AC-1：MSW trend range 非法值回落 7d（service 直连）', async () =
     server.close();
   }
 });
+
+// ---------- BETE-30 AC-1：DashboardPage 渲染级行为测试所需的 shim 树工具 ----------
+// createRoot 挂载下没有 querySelector / 真实事件委托（domShim 的
+// addEventListener 是 no-op），只能沿 React 写入的 children 数组遍历，
+// 并直接读取宿主节点上的 __reactProps$ 调用 onClick。
+
+/** 深度优先遍历 shim 节点树（children 由 React appendChild 写入）。 */
+function walkShim(node, visit) {
+  visit(node);
+  for (const child of node.children ?? []) walkShim(child, visit);
+}
+
+/** 找第一个 role="alert" 节点（ErrorState 根标记）。 */
+function findAlertNode(container) {
+  let found = null;
+  walkShim(container, (node) => {
+    if (found === null && node.attributes?.role === 'alert') found = node;
+  });
+  return found;
+}
+
+/**
+ * 收集子树文本：React 对纯文本子节点走 `node.textContent` 直写（shim 不产生
+ * #text 子节点），对数组子节点才走 createTextNode —— 两条路径都要覆盖。
+ */
+function shimText(node) {
+  let out = '';
+  walkShim(node, (current) => {
+    if (current.nodeType === 3) {
+      out += current.data ?? '';
+      return;
+    }
+    if (current.textContent) out += current.textContent;
+  });
+  return out;
+}
+
+/** 读取宿主节点上 React 写入的 props（含 antd 包装后的 onClick）。 */
+function hostReactProps(node) {
+  const key = Object.keys(node).find((name) => name.startsWith('__reactProps$'));
+  return key === undefined ? undefined : node[key];
+}
+
+test('BETE-30 AC-1：stats/activities 失败 → ErrorState(role=alert)，点重试触发两查询 refetch', async () => {
+  const server = createMockServer('success');
+  server.listen({ onUnhandledFrame: 'bypass' });
+  // 按请求起点计数（request:start）：一次失败 = 一次请求（retry 关闭，见下）
+  const counts = { stats: 0, activities: 0 };
+  server.events.on('request:start', ({ request }) => {
+    const { pathname } = new URL(request.url);
+    if (pathname.endsWith('/api/dashboard/stats')) counts.stats += 1;
+    if (pathname.endsWith('/api/dashboard/activities')) counts.activities += 1;
+  });
+  server.use(
+    http.get('*/api/dashboard/stats', () => HttpResponse.json({}, { status: 500 })),
+    http.get('*/api/dashboard/activities', () => HttpResponse.json({}, { status: 500 })),
+  );
+  // 500 是确定性失败：关掉重试让「一次失败 = 一次请求」，refetch 计数可精确断言
+  const client = createQueryClient({
+    defaultOptions: { queries: { retryDelay: () => 0, retry: false } },
+  });
+  const container = globalThis.document.createElement('div');
+  const root = createRoot(container);
+  try {
+    root.render(createElement(QueryClientProvider, { client }, createElement(DashboardPage)));
+
+    // 1) 两查询失败 → 整体错误态渲染（而非静默空态）
+    const alertNode = await waitFor(() => findAlertNode(container), {
+      message: 'ErrorState(role=alert) 渲染',
+    });
+    assert.match(
+      shimText(alertNode),
+      /Dashboard 数据加载失败/,
+      'role=alert 应为 Dashboard 整体错误态标题',
+    );
+    assert.equal(counts.stats, 1, 'stats 应已失败一次');
+    assert.equal(counts.activities, 1, 'activities 应已失败一次');
+
+    // 2) 点重试按钮 → handleRetryOverview 同时 refetch 两个查询。
+    //    shim 下事件委托不挂监听，直接调用按钮 props.onClick（antd Button
+    //    handleClick → DashboardPage 的 onRetryOverview 真实接线）。
+    const retryButton = collectButtons(alertNode)[0];
+    assert.ok(retryButton, 'ErrorState 应有重试按钮');
+    assert.match(shimText(retryButton), /重\s?试/, '按钮文案应为重试');
+    const retryProps = hostReactProps(retryButton);
+    assert.ok(retryProps?.onClick, '重试按钮应挂有 onClick 接线');
+    retryProps.onClick({});
+
+    await waitFor(() => counts.stats >= 2 && counts.activities >= 2, {
+      message: '重试后 stats/activities 各重拉一次',
+    });
+  } finally {
+    root.unmount();
+    client.clear();
+    server.close();
+  }
+});
+
+/** 收集子树内全部 BUTTON 宿主节点。 */
+function collectButtons(node) {
+  const out = [];
+  walkShim(node, (current) => {
+    if (current.tagName === 'BUTTON') out.push(current);
+  });
+  return out;
+}
