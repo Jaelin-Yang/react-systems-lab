@@ -52,7 +52,7 @@ npm run dev
 npm run build
 npm run preview
 
-# 测试（node --test：组件 / 集成 / acceptance，覆盖 tests/ 全目录；当前基线 238 项）
+# 测试（node --test：组件 / 集成 / acceptance，覆盖 tests/ 全目录；当前基线 246 项）
 npm test
 
 # 统一门禁（lint / typecheck / test / build / prettier / no-!important 一次跑完）
@@ -82,6 +82,7 @@ react-systems-lab/
 │   ├── styles/        # 全局样式与设计 token（tokens.css / global.css）
 │   └── theme/         # Ant Design 主题配置
 ├── docs/              # 设计规范、线框与参考图 + 请求治理 / Query Key 约定
+├── scripts/           # check.sh 统一门禁、verify-theme.ts 主题校验、watchdog.sh/nudge.sh 协作看门狗
 ├── tests/             # 测试（node --test）
 ├── PROJECT_PLAN.md    # 完整执行计划（T00–T33）
 └── CONTRIBUTING.md    # 贡献与协作约定
@@ -91,15 +92,15 @@ react-systems-lab/
 
 五个页面共用统一应用壳层（`src/app/layouts/`）：固定 Sidebar（展开 220px / 折叠 64px，窄屏 <768px 收为 Drawer 导航）+ sticky Header（64px）+ 主内容区；未知路由有统一 404 页面。路由定义见 `src/app/router/index.tsx`，页面均为 `React.lazy` 分包：
 
-| 路径          | 页面                   | 状态                                      |
-| ------------- | ---------------------- | ----------------------------------------- |
-| `/`           | Dashboard              | 已实现（真实 API + ECharts 趋势图懒加载） |
-| `/users`      | 用户管理               | 已实现（列表查询 + 增删改 CRUD）          |
-| `/products`   | 商品管理               | 已实现（5,284 条种子数据 + 虚拟列表）     |
-| `/playground` | Engineering Playground | 已实现（请求治理实验工作区）              |
-| `/settings`   | 系统设置               | 已实现（RHF + Zod 偏好表单，改动即生效）  |
-| `*`           | 404 页面               | 已实现                                    |
-| `/tokens`     | 设计 Token 展示页      | 已实现（开发预览，不挂在 Shell 内）       |
+| 路径          | 页面                   | 状态                                                                                  |
+| ------------- | ---------------------- | ------------------------------------------------------------------------------------- |
+| `/`           | Dashboard              | 已实现（真实 API + ECharts 趋势图懒加载；统计/活动失败 → 内容区 `ErrorState` 含重试） |
+| `/users`      | 用户管理               | 已实现（列表查询 + 增删改 CRUD + 跨页重名预检）                                       |
+| `/products`   | 商品管理               | 已实现（5,284 条种子数据 + 虚拟列表）                                                 |
+| `/playground` | Engineering Playground | 已实现（请求治理实验工作区）                                                          |
+| `/settings`   | 系统设置               | 已实现（RHF + Zod 偏好表单，改动即生效）                                              |
+| `*`           | 404 页面               | 已实现                                                                                |
+| `/tokens`     | 设计 Token 展示页      | 已实现（开发预览，不挂在 Shell 内）                                                   |
 
 ## 共享组件
 
@@ -125,6 +126,7 @@ react-systems-lab/
 
 - 通过路径别名默认导出引入：`import PageHeader from '@/components/PageHeader/PageHeader';`（`@/*` → `src/*`）。
 - 页面状态选型：首屏加载用 `PageLoading variant="page"`，局部刷新用 `variant="inline"`；无数据用 `EmptyState`（必给原因 + 操作）；请求失败用 `ErrorState`（`onRetry` 必填）。
+- 翻页 / 筛选换 Query Key 时用 `placeholderData: keepPreviousData` 保留上一结果顶位（`src/features/products/hooks/queries.ts` 另按 `pageSize` 守卫：跨分页规格的切换仍回退骨架），避免整页骨架闪烁，对应 L2 §5.3「超过 300ms 才上 Loading」。
 - 每页标题区由 `PageHeader` 产生唯一 `h1`，页面内不要再写自己的 `h1`。
 - `ShellLayout` 已用 `PageErrorBoundary` 包住路由 `Outlet`，页面无需自建错误边界。
 - 状态色一律经 `StatusTag` 的 `tone` 映射，页面不得散写状态色值。
