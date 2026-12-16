@@ -1,41 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { message } from 'antd';
 import ConfirmDialog from '@/components/ConfirmDialog/ConfirmDialog';
 import DetailDrawer from '@/components/DetailDrawer/DetailDrawer';
 import type { DetailItem } from '@/components/DetailDrawer/DetailDrawer';
 import StatusTag from '@/components/StatusTag/StatusTag';
+import type { User, UserRole, UserStatus, UserListParams } from '@/api/users';
 import UserFormModal from './UserFormModal';
 import type { UserFormValues } from './UserFormModal';
 import UsersView from './UsersView';
-import {
-  DEMO_SAVE_FAIL_PREFIX,
-  DEMO_STATES,
-  DEMO_USERS,
-  ROLE_LABELS,
-  STATUS_LABELS,
-} from './placeholderData';
-import type { DemoUser, UserRole, UserStatus } from './placeholderData';
+import { ROLE_LABELS, STATUS_LABELS } from './userLabels';
+import { useCreateUser, useDeleteUser, useUpdateUser, useUsersQuery } from './hooks/queries';
 import { userStatusTone } from './userColumns';
 import type { SortOrder } from './userColumns';
 
-/** 首屏骨架时长（演示首拉；spec §5.3：>300ms 才上 Loading）。 */
-const INITIAL_LOAD_MS = 400;
 /** 搜索防抖（输入停顿 300ms 后自动生效）。 */
 const SEARCH_DEBOUNCE_MS = 300;
-/** 保存/删除模拟耗时（演示）。 */
-const MUTATION_MS = 800;
 const PAGE_SIZE = 10;
 
 interface ModalState {
   open: boolean;
-  user: DemoUser | null;
+  user: User | null;
   submitting: boolean;
   error: string | null;
 }
 
 interface ConfirmState {
   open: boolean;
-  user: DemoUser | null;
+  user: User | null;
   submitting: boolean;
   error: string | null;
 }
@@ -44,18 +35,13 @@ const CLOSED_MODAL: ModalState = { open: false, user: null, submitting: false, e
 const CLOSED_CONFIRM: ConfirmState = { open: false, user: null, submitting: false, error: null };
 
 /**
- * 用户管理页面容器（UI-05）：首屏骨架 → 就绪；搜索防抖 + 角色/状态筛选 +
- * 分页 + 创建时间排序；新增/编辑表单弹窗、详情抽屉、删除二次确认；
- * 数据为页面级演示数据 placeholderData.ts（非 mock 文件，AC-6）。
+ * 用户管理页面容器（UI-05 / T18）：列表数据链 = service → MSW HTTP → Query
+ * （AC-3：搜索/筛选/排序/分页参数整体进 Query Key，增删改前缀失效重拉）；
+ * 搜索防抖 + 角色/状态筛选 + 分页 + 创建时间排序；新增/编辑表单弹窗、
+ * 详情抽屉、删除二次确认 —— 交互与迁移前一致，仅数据来源换为 HTTP。
  */
 function UsersPage() {
-  const [status, setStatus] = useState<'loading' | 'ready'>('loading');
   const [announcement, setAnnouncement] = useState('');
-  const [listError, setListError] = useState<string | null>(
-    DEMO_STATES.list === 'error' ? 'GET /api/users → 500（演示错误）' : null,
-  );
-
-  const [users, setUsers] = useState<DemoUser[]>(DEMO_USERS);
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
   const [roleFilter, setRoleFilter] = useState<UserRole | undefined>(undefined);
@@ -65,60 +51,48 @@ function UsersPage() {
   const [sortOrder, setSortOrder] = useState<SortOrder>(null);
 
   const [modal, setModal] = useState<ModalState>(CLOSED_MODAL);
-  const [drawerUser, setDrawerUser] = useState<DemoUser | null>(null);
+  const [drawerUser, setDrawerUser] = useState<User | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState>(CLOSED_CONFIRM);
 
-  // 保存/删除模拟定时器句柄：重入先清旧定时器，卸载统一清理（防 setState on unmounted）。
-  const saveTimerRef = useRef<number | null>(null);
-  const deleteTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setStatus('ready'), INITIAL_LOAD_MS);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
-      if (deleteTimerRef.current !== null) window.clearTimeout(deleteTimerRef.current);
-    };
-  }, []);
-
   // 防抖生效时同步回第 1 页（setPage 在 setTimeout 回调内，非 effect 同步 setState）。
+  // 等值守卫（BETE-28 QA Bug①）：挂载/StrictMode 重挂载的首跑 keyword 未变化，
+  // 不得重置页码 —— 否则首载 300ms 窗口内的分页点击会被遗留定时器踩回第 1 页。
   useEffect(() => {
     const timer = setTimeout(() => {
-      setKeyword(keywordInput);
-      setPage(1);
+      if (keyword !== keywordInput) {
+        setKeyword(keywordInput);
+        setPage(1);
+      }
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [keywordInput]);
+  }, [keywordInput, keyword]);
 
-  const filtered = useMemo(() => {
-    const needle = keyword.trim().toLowerCase();
-    return users.filter((user) => {
-      const matchesKeyword =
-        needle === '' ||
-        user.username.toLowerCase().includes(needle) ||
-        user.email.toLowerCase().includes(needle);
-      const matchesRole = roleFilter === undefined || user.role === roleFilter;
-      const matchesStatus = statusFilter === undefined || user.status === statusFilter;
-      return matchesKeyword && matchesRole && matchesStatus;
-    });
-  }, [users, keyword, roleFilter, statusFilter]);
+  // 列表参数整体进 Query Key：任一参数变化 = 新缓存条目，互不串写（AC-3）。
+  const listParams = useMemo<UserListParams>(
+    () => ({
+      q: keyword.trim() !== '' ? keyword.trim() : undefined,
+      role: roleFilter,
+      status: statusFilter,
+      sortOrder: sortOrder ?? undefined,
+      page,
+      pageSize,
+    }),
+    [keyword, roleFilter, statusFilter, sortOrder, page, pageSize],
+  );
 
-  const sorted = useMemo(() => {
-    if (sortOrder === 'ascend') {
-      return [...filtered].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    }
-    if (sortOrder === 'descend') {
-      return [...filtered].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    }
-    return filtered;
-  }, [filtered, sortOrder]);
+  const listQuery = useUsersQuery(listParams);
+  const { mutate: createMutate } = useCreateUser();
+  const { mutate: updateMutate } = useUpdateUser();
+  const { mutate: deleteMutate } = useDeleteUser();
+  const { refetch: refetchList } = listQuery;
 
-  const total = sorted.length;
+  const users = listQuery.data?.items ?? [];
+  const total = listQuery.data?.total ?? 0;
+  const status = listQuery.isPending ? 'loading' : 'ready';
+  const listError = listQuery.isError ? `GET /api/users → ${listQuery.error.message}` : null;
+
+  // 展示层页码夹取：数据未到位或删除末页行后，高亮不超过真实末页。
   const effectivePage = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
-  const pageUsers = sorted.slice((effectivePage - 1) * pageSize, effectivePage * pageSize);
   const hasFilters =
     keyword.trim() !== '' || roleFilter !== undefined || statusFilter !== undefined;
 
@@ -161,74 +135,42 @@ function UsersPage() {
     setModal({ open: true, user: null, submitting: false, error: null });
   }, []);
 
-  const handleEdit = useCallback((user: DemoUser) => {
+  const handleEdit = useCallback((user: User) => {
     setDrawerUser(null);
     setModal({ open: true, user, submitting: false, error: null });
   }, []);
 
   const handleSave = useCallback(
     (values: UserFormValues) => {
+      const editing = modal.user;
       setModal((prev) => ({ ...prev, submitting: true, error: null }));
-      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = window.setTimeout(() => {
-        saveTimerRef.current = null;
-        const username = values.username.trim();
-        if (username.startsWith(DEMO_SAVE_FAIL_PREFIX)) {
-          setModal((prev) => ({
-            ...prev,
-            submitting: false,
-            error: '保存失败：服务端校验未通过（演示），请调整后重试。',
-          }));
-          return;
-        }
-        const statusValue: UserStatus = values.status ? 'active' : 'disabled';
-        setUsers((prev) => {
-          const editing = modal.user;
-          if (editing) {
-            return prev.map((item) =>
-              item.id === editing.id
-                ? {
-                    ...item,
-                    username,
-                    email: values.email.trim(),
-                    role: values.role,
-                    status: statusValue,
-                    note: values.note,
-                  }
-                : item,
-            );
-          }
-          // 取现有最大序号 + 1，避免删除后按 length 生成重复 rowKey。
-          const maxId = prev.reduce((max, item) => {
-            const numeric = Number(item.id.replace(/^u-/, ''));
-            return Number.isNaN(numeric) ? max : Math.max(max, numeric);
-          }, 0);
-          const nextId = `u-${String(maxId + 1).padStart(2, '0')}`;
-          const now = new Date();
-          const pad = (n: number): string => String(n).padStart(2, '0');
-          const createdAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-          return [
-            ...prev,
-            {
-              id: nextId,
-              username,
-              email: values.email.trim(),
-              role: values.role,
-              status: statusValue,
-              note: values.note,
-              createdAt,
-            },
-          ];
-        });
+      const statusValue: UserStatus = values.status ? 'active' : 'disabled';
+      const payload = {
+        username: values.username.trim(),
+        email: values.email.trim(),
+        role: values.role,
+        status: statusValue,
+        note: values.note,
+      };
+      const succeed = () => {
         setModal(CLOSED_MODAL);
         setAnnouncement('用户列表已更新');
-        message.success(modal.user ? '用户已保存' : '用户已创建');
-      }, MUTATION_MS);
+        message.success(editing ? '用户已保存' : '用户已创建');
+      };
+      const fail = (error: Error) => {
+        // 服务端 400（fail 前缀 / 重复用户名）→ 表单内 role=alert，输入保留。
+        setModal((prev) => ({ ...prev, submitting: false, error: error.message }));
+      };
+      if (editing) {
+        updateMutate({ id: editing.id, patch: payload }, { onSuccess: succeed, onError: fail });
+      } else {
+        createMutate(payload, { onSuccess: succeed, onError: fail });
+      }
     },
-    [modal.user],
+    [modal.user, createMutate, updateMutate],
   );
 
-  const handleDeleteRequest = useCallback((user: DemoUser) => {
+  const handleDeleteRequest = useCallback((user: User) => {
     setConfirm({ open: true, user, submitting: false, error: null });
   }, []);
 
@@ -236,26 +178,28 @@ function UsersPage() {
     const target = confirm.user;
     if (!target) return;
     setConfirm((prev) => ({ ...prev, submitting: true, error: null }));
-    if (deleteTimerRef.current !== null) window.clearTimeout(deleteTimerRef.current);
-    deleteTimerRef.current = window.setTimeout(() => {
-      deleteTimerRef.current = null;
-      setUsers((prev) => prev.filter((item) => item.id !== target.id));
-      // 删除的是当前筛选可见行 ⇒ 过滤后总数减 1；若删掉了最后一页唯一一行，
-      // 把 page 同步夹回真实末页（effectivePage 只在渲染期 clamp，不同步状态
-      // 会让分页高亮停在不存在的页码）。
-      const nextTotal = Math.max(0, total - 1);
-      const maxPage = Math.max(1, Math.ceil(nextTotal / pageSize));
-      if (page > maxPage) setPage(maxPage);
-      setConfirm(CLOSED_CONFIRM);
-      setAnnouncement('用户已删除');
-      message.success('用户已删除');
-    }, MUTATION_MS);
-  }, [confirm.user, total, page, pageSize]);
+    deleteMutate(target.id, {
+      onSuccess: () => {
+        // 删除的是当前筛选可见行 ⇒ 过滤后总数减 1；若删掉了最后一页唯一一行，
+        // 把 page 同步夹回真实末页（effectivePage 只在渲染期 clamp，不同步状态
+        // 会让分页高亮停在不存在的页码）。
+        const nextTotal = Math.max(0, total - 1);
+        const maxPage = Math.max(1, Math.ceil(nextTotal / pageSize));
+        if (page > maxPage) setPage(maxPage);
+        setConfirm(CLOSED_CONFIRM);
+        setAnnouncement('用户已删除');
+        message.success('用户已删除');
+      },
+      onError: (error: Error) => {
+        setConfirm((prev) => ({ ...prev, submitting: false, error: error.message }));
+      },
+    });
+  }, [confirm.user, deleteMutate, total, page, pageSize]);
 
   const handleRetryList = useCallback(() => {
-    setListError(null);
+    void refetchList();
     setAnnouncement('用户列表已重新加载');
-  }, []);
+  }, [refetchList]);
 
   const drawerItems: DetailItem[] = drawerUser
     ? [
@@ -290,7 +234,7 @@ function UsersPage() {
         onSearch={handleSearch}
         onReset={handleReset}
         total={total}
-        users={pageUsers}
+        users={users}
         page={effectivePage}
         pageSize={pageSize}
         sortOrder={sortOrder}

@@ -9,11 +9,10 @@ import {
 import PageHeader from '@/components/PageHeader/PageHeader';
 import StatCard from '@/components/StatCard/StatCard';
 import type { StatusTone } from '@/components/StatusTag/StatusTag';
+import type { ActivityItem, DashboardStat, StatKey, TrendPoint, TrendRange } from '@/api/dashboard';
 import DashboardSkeleton from './DashboardSkeleton';
 import RecentActivityCard from './RecentActivityCard';
-import TrendChartCard from './TrendChartCard';
-import { DEMO_STATS } from './placeholderData';
-import type { ActivityItem, StatKey, TrendRange, TrendState } from './placeholderData';
+import TrendChartCard, { type TrendState } from './TrendChartCard';
 import styles from './DashboardView.module.less';
 
 /** 统计卡图标（装饰性，语义由指标名与数值承载）。 */
@@ -38,9 +37,15 @@ interface DashboardViewProps {
   updatedAt: string;
   /** 刷新结果播报文案（aria-live="polite"，spec §6）。 */
   announcement: string;
+  /** 统计卡数据（Query；T17 起无页面级演示数据）。 */
+  stats: readonly DashboardStat[];
   range: TrendRange;
   chartLoading: boolean;
   trendState: TrendState;
+  /** ready 态趋势点。 */
+  trendPoints: readonly TrendPoint[];
+  /** 趋势接口错误详情（真实失败原因）。 */
+  trendErrorDetail: string;
   activityItems: readonly ActivityItem[];
   activityExpanded: boolean;
   onToggleActivity: () => void;
@@ -51,7 +56,7 @@ interface DashboardViewProps {
 
 /**
  * Dashboard 展示层（线框 UI-04）：PageHeader（刷新主操作）→ 骨架或
- * 「4 统计卡 + 趋势/活动双栏 + 底部更新时间与演示数据标记」。
+ * 「4 统计卡 + 趋势/活动双栏 + 底部更新时间」。
  * 状态分支全部可被 SSR 测试直接渲染；容器逻辑见 DashboardPage。
  */
 function DashboardView({
@@ -59,9 +64,12 @@ function DashboardView({
   refreshing,
   updatedAt,
   announcement,
+  stats,
   range,
   chartLoading,
   trendState,
+  trendPoints,
+  trendErrorDetail,
   activityItems,
   activityExpanded,
   onToggleActivity,
@@ -89,7 +97,7 @@ function DashboardView({
       ) : (
         <div className={styles.body}>
           <div className={styles.statGrid}>
-            {DEMO_STATS.map((stat) => (
+            {stats.map((stat) => (
               <StatCard
                 key={stat.key}
                 label={stat.label}
@@ -106,6 +114,8 @@ function DashboardView({
               range={range}
               chartLoading={chartLoading}
               state={trendState}
+              points={trendPoints}
+              errorDetail={trendErrorDetail}
               onRangeChange={onRangeChange}
               onRetry={onRetryTrend}
             />
@@ -118,9 +128,6 @@ function DashboardView({
 
           <div className={styles.footer}>
             <span>更新于 {updatedAt}</span>
-            <span className={styles.demoBadge} title="页面级演示数据，未接入接口">
-              演示数据
-            </span>
           </div>
         </div>
       )}

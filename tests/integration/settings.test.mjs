@@ -5,6 +5,8 @@
  *  - 偏好持久化（T14 起经 prefsStore）：store 动作写 rsl: 三 legacy 键、
  *    rehydrate ≈ 刷新恢复、恢复默认写回出厂字符串（localStorage 模拟）；
  *  - 每次变更 message「已应用」+ aria-live 播报，恢复默认经 ConfirmDialog 二次确认；
+ *  - T20（裁定 4）：单一 settingsPrefsSchema + 单 useForm、setValue+trigger 校验
+ *    通过即写 store、无整体提交；页面级断言补 AC-5（刷新恢复 / 损坏回退默认值）；
  *  - AC-6：features/settings 不 import mock 文件；
  *  - 窄屏：双栏→单栏堆叠、触控区域 ≥36px（源码级 less 断言）。
  */
@@ -16,6 +18,7 @@ import { createElement } from 'react';
 import { renderToString } from '../helpers/render.mjs';
 import SettingsPage from '@/features/settings/SettingsPage';
 import SettingsView from '@/features/settings/SettingsView';
+import { settingsPrefsSchema } from '@/features/settings/settingsPrefsSchema';
 import { DEFAULT_PREFS, DENSITY_OPTIONS, densityLabel } from '@/features/settings/prefs';
 import {
   SIDEBAR_COLLAPSED_KEY,
@@ -208,4 +211,98 @@ test('AC-5: 窄屏可用 — 双栏堆叠 / 触控 ≥36px（源码级 less 断�
   assert.match(mobile, /ant-switch[\s\S]*?min-width:\s*36px/, 'Switch 命中区 ≥36px 缺失');
   assert.match(mobile, /ant-select[\s\S]*?min-height:\s*36px/, 'Select 触控 ≥36px 缺失');
   assert.ok(!less.includes('!important'), '设置页样式不得使用 !important');
+});
+
+test('T20 裁定 4：单 useForm + zodResolver(settingsPrefsSchema)，改动即生效、无整体提交', () => {
+  const page = readSource('SettingsPage.tsx');
+  assert.ok(page.includes('useForm<SettingsPrefsValues>'), '应以单 useForm 承载表单');
+  assert.ok(page.includes('zodResolver(settingsPrefsSchema)'), '校验应挂 settingsPrefsSchema');
+  assert.ok(
+    page.includes('setValue(') && page.includes('trigger('),
+    '字段变更应走 setValue + trigger',
+  );
+  assert.ok(page.includes('watch('), '字段变更应经 watch 读回生效值（裁定 4）');
+  assert.ok(!page.includes('handleSubmit'), '不做整体提交（无 handleSubmit）');
+  assert.ok(
+    !page.includes('onSubmit') && !page.includes('type="submit"'),
+    '无提交按钮（UI-08 已验收交互不变）',
+  );
+  assert.ok(page.includes('reset(DEFAULT_PREFS)'), '恢复默认应 form.reset(出厂值)');
+  assert.ok(page.includes('resetPrefs()'), '恢复默认应同时重置 store');
+  assert.ok(
+    page.includes("from './settingsPrefsSchema'"),
+    '类型与 schema 应同源自 settingsPrefsSchema',
+  );
+});
+
+test('T20 裁定 4：settingsPrefsSchema 单一来源 —— 出厂值过校验、越界值拒绝', () => {
+  assert.ok(
+    settingsPrefsSchema.safeParse({ ...DEFAULT_PREFS }).success,
+    'DEFAULT_PREFS 必须通过 schema（编译期同构 + 运行期校验）',
+  );
+  assert.deepEqual(
+    Object.keys(settingsPrefsSchema.shape).sort(),
+    ['sidebarCollapsed', 'tableDensity', 'themeMode'],
+    'schema 应覆盖三字段',
+  );
+  const rejects = (value) => settingsPrefsSchema.safeParse(value).success === false;
+  assert.ok(rejects({ ...DEFAULT_PREFS, themeMode: 'dark' }), 'dark 不在本范围（规划中）');
+  assert.ok(rejects({ ...DEFAULT_PREFS, sidebarCollapsed: 'true' }), '侧栏必须为布尔');
+  assert.ok(rejects({ ...DEFAULT_PREFS, tableDensity: 'huge' }), '密度枚举外拒绝');
+});
+
+test('AC-5 页面级：刷新恢复按持久化值渲染；localStorage 损坏回退默认值', async () => {
+  // zustand v5 的服务端快照是 getInitialState()（node_modules/zustand/esm/react.mjs），
+  // renderToString(SettingsPage) 恒为出厂值、观测不到 rehydrate 后状态 —— 页面级断言
+  // 取页面同构路径：storage → rehydrate → store → 页面构造 prefs → 视图渲染。
+  const prefsFromStore = () => {
+    const s = usePrefsStore.getState();
+    return {
+      sidebarCollapsed: s.sidebarCollapsed ?? false,
+      themeMode: s.themeMode,
+      tableDensity: s.tableDensity,
+    };
+  };
+  // 页面确实按 store 构造 prefs（同构断言，防页面与本测试路径漂移）。
+  const page = readSource('SettingsPage.tsx');
+  assert.ok(page.includes('sidebarCollapsed ?? false'), '页面应以 store 构造 prefs（null → 展开）');
+  assert.ok(page.includes('prefs={prefs}'), '视图应接收页面构造的 prefs');
+
+  // 阶段 1：三键直接落存储 → rehydrate（等价刷新）→ 页面按持久化偏好渲染。
+  globalThis.localStorage.clear();
+  globalThis.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, 'true');
+  globalThis.localStorage.setItem(THEME_MODE_KEY, 'system');
+  globalThis.localStorage.setItem(TABLE_DENSITY_KEY, 'compact');
+  await usePrefsStore.persist.rehydrate();
+  const restoredPrefs = prefsFromStore();
+  assert.deepEqual(
+    restoredPrefs,
+    { sidebarCollapsed: true, themeMode: 'system', tableDensity: 'compact' },
+    '刷新后 store 应恢复持久化偏好',
+  );
+  const restored = renderView({ prefs: restoredPrefs });
+  assert.ok(restored.includes('跟随系统（当前浅色）'), '刷新后应恢复主题偏好');
+  assert.ok(restored.includes('折叠'), '刷新后应恢复侧栏偏好');
+  assert.match(restored, /data-density="compact"/, '刷新后应恢复密度偏好');
+
+  // 阶段 2：三键写入损坏值 → rehydrate 回落（store sanitize 兜底）→ 页面按默认值渲染。
+  globalThis.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, 'garbage');
+  globalThis.localStorage.setItem(THEME_MODE_KEY, 'neon');
+  globalThis.localStorage.setItem(TABLE_DENSITY_KEY, 'huge');
+  await usePrefsStore.persist.rehydrate();
+  const fallbackPrefs = prefsFromStore();
+  assert.deepEqual(
+    fallbackPrefs,
+    { sidebarCollapsed: false, themeMode: 'light', tableDensity: 'default' },
+    '损坏存储 rehydrate 后应回落默认值',
+  );
+  const fallback = renderView({ prefs: fallbackPrefs });
+  assert.ok(!fallback.includes('跟随系统（当前浅色）'), '损坏后不应保留跟随系统预览');
+  assert.ok(fallback.includes('展开'), '损坏后侧栏应回默认展开');
+  assert.ok(fallback.includes('浅色'), '损坏后主题应回默认浅色');
+  assert.match(fallback, /data-density="default"/, '损坏后密度应回默认');
+
+  // 恢复现场（后续无依赖，保持存储干净）。
+  globalThis.localStorage.clear();
+  await usePrefsStore.persist.rehydrate();
 });

@@ -1,0 +1,216 @@
+/**
+ * BETE-28 / T18 AC-3：用户域数据链集成（真实 effect + 真实 MSW HTTP）。
+ *  - 列表 useQuery 落地、参数（q/role/status/sortOrder/page/pageSize）整体进
+ *    Query Key：不同参数 = 不同缓存条目，互不串写；
+ *  - 增删改 useMutation → 前缀失效 userKeys.lists()：非激活的其它参数条目
+ *    也被标记失效（前缀语义，非精确 Key），下次挂载重拉；
+ *  - fail 前缀保存 → MSW 400 信封 → ApiError.message 透传（表单 role=alert 直接可用）。
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { apiClient } from '@/api/client';
+import { getUsers } from '@/api/users';
+import { renderHook, waitFor } from '../helpers/renderHook.mjs';
+import { useCreateUser, useDeleteUser, useUsersQuery } from '@/features/users/hooks/queries';
+import { createQueryClient } from '@/api/queryClient';
+import { userKeys } from '@/api/queryKeys';
+import { createMockServer } from '@/mocks/server';
+
+// node 下 axios 需要绝对地址（与 queries.test.mjs 同惯例）
+apiClient.defaults.baseURL = 'http://localhost';
+
+/** 用例级环境：独立 MSW server + 独立 QueryClient（互不污染缓存与网络）。 */
+async function withQueryEnv(fn) {
+  const server = createMockServer('success');
+  server.listen({ onUnhandledFrame: 'bypass' });
+  const client = createQueryClient({ defaultOptions: { queries: { retryDelay: () => 0 } } });
+  const wrapper = ({ children }) => createElement(QueryClientProvider, { client }, children);
+  try {
+    await fn({ client, wrapper });
+  } finally {
+    client.clear();
+    server.close();
+  }
+}
+
+const BASE_PARAMS = { page: 1, pageSize: 10 };
+const SEARCH_PARAMS = { ...BASE_PARAMS, q: '郑十' };
+
+test('AC-3：列表 useQuery 落地 —— 数据与 userKeys 缓存条目一一对应', async () => {
+  await withQueryEnv(async ({ client, wrapper }) => {
+    const view = renderHook(() => useUsersQuery(BASE_PARAMS), { wrapper });
+    try {
+      await waitFor(() => view.result.current?.data, { message: '用户列表首屏加载' });
+      const { data } = view.result.current;
+      assert.equal(data.total, 12, '种子共 12 条');
+      assert.equal(data.items.length, 10, 'pageSize=10 取首页 10 条');
+      assert.deepEqual(client.getQueryData(userKeys.list(BASE_PARAMS)), data, '缓存挂 list Key');
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
+test('AC-3：参数整体进 Key —— q 变化换缓存条目，旧条目保留、结果不串', async () => {
+  await withQueryEnv(async ({ client, wrapper }) => {
+    const view = renderHook((params) => useUsersQuery(params), {
+      wrapper,
+      initialProps: BASE_PARAMS,
+    });
+    try {
+      await waitFor(() => view.result.current?.data, { message: '全量首屏' });
+      const baseData = view.result.current.data;
+      assert.equal(baseData.total, 12);
+
+      // 换参数（搜索）→ 新 Key、新条目；旧条目原样保留（互不串写）
+      view.render(SEARCH_PARAMS);
+      await waitFor(() => view.result.current?.data?.total === 1, { message: '搜索结果加载' });
+      assert.equal(view.result.current.data.items[0].username, '郑十');
+      assert.deepEqual(
+        client.getQueryData(userKeys.list(BASE_PARAMS)),
+        baseData,
+        '旧参数缓存条目应原样保留',
+      );
+      assert.notDeepEqual(
+        client.getQueryData(userKeys.list(SEARCH_PARAMS)),
+        baseData,
+        '不同参数必须是不同缓存条目',
+      );
+
+      // 回切旧参数：缓存条目仍在（gcTime 内），结果回到全量
+      view.render(BASE_PARAMS);
+      await waitFor(() => view.result.current?.data?.total === 12, {
+        message: '回切旧参数恢复全量',
+      });
+      const searchData = client.getQueryData(userKeys.list(SEARCH_PARAMS));
+      assert.equal(searchData.total, 1, '搜索条目不因回切被清写');
+      assert.equal(searchData.items[0].username, '郑十', '搜索条目内容保持');
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
+test('AC-3：create 成功 → 前缀失效 userKeys.lists()（含非激活参数条目）→ 列表重拉', async () => {
+  await withQueryEnv(async ({ client, wrapper }) => {
+    // 激活条目：搜索组合（mutation 期间保持挂载，验证激活条目失效后自动重拉）
+    const view = renderHook((params) => useUsersQuery(params), {
+      wrapper,
+      initialProps: SEARCH_PARAMS,
+    });
+    const createView = renderHook(() => useCreateUser(), { wrapper });
+    try {
+      await waitFor(() => view.result.current?.data?.total === 1, { message: '搜索首屏' });
+
+      // 预热一个「非激活」全量条目（只进缓存、不挂载）——前缀失效必须打到它
+      await client.prefetchQuery({
+        queryKey: userKeys.list(BASE_PARAMS),
+        queryFn: ({ signal }) => getUsers(BASE_PARAMS, { signal }),
+      });
+      const baseKey = userKeys.list(BASE_PARAMS);
+      const searchKey = userKeys.list(SEARCH_PARAMS);
+      assert.equal(client.getQueryState(baseKey)?.isInvalidated, false, '预热后未失效');
+      const searchUpdatedAt = client.getQueryState(searchKey)?.dataUpdatedAt ?? 0;
+
+      createView.result.current.mutate({
+        username: 'ac3_created',
+        email: 'ac3@example.com',
+        role: 'viewer',
+        status: 'active',
+        note: '',
+      });
+
+      // 非激活条目被前缀失效标记（精确 Key 失效打不到它）
+      await waitFor(() => client.getQueryState(baseKey)?.isInvalidated === true, {
+        message: '前缀失效应触达非激活参数条目',
+      });
+      // 激活条目失效后自动重拉（dataUpdatedAt 前进）
+      await waitFor(() => (client.getQueryState(searchKey)?.dataUpdatedAt ?? 0) > searchUpdatedAt, {
+        message: '激活条目失效后重拉',
+      });
+      assert.equal(
+        client.getQueryState(baseKey)?.isInvalidated,
+        true,
+        '非激活条目保持失效标记待挂载',
+      );
+      assert.equal(view.result.current.data.total, 1, '新建用户不命中搜索词，仍为 1 条');
+
+      // 回切全量：失效条目挂载即重拉 → 13 条（新建行追加在末页，首页仍是前 10 条种子）
+      view.render(BASE_PARAMS);
+      await waitFor(() => view.result.current?.data?.total === 13, {
+        message: '回切后列表重拉为 13 条',
+      });
+      assert.equal(view.result.current.data.items.length, 10, '首页仍按 pageSize=10 截取');
+      // 新建行确实入库：翻到第 2 页查到（追加在末尾 → 落最后一页）。
+      // 断言必须用「仅第 2 页成立」的信号（3 行）—— total=13 在首页旧数据上
+      // 同样为真，直接等 total 会拿到未切换前的 stale 结果。
+      view.render({ page: 2, pageSize: 10 });
+      await waitFor(() => view.result.current?.data?.items.length === 3, {
+        message: '第 2 页加载（13 条 → 末页 3 行）',
+      });
+      assert.equal(view.result.current.data.total, 13, '第 2 页总数仍为 13');
+      assert.ok(
+        view.result.current.data.items.some((u) => u.username === 'ac3_created'),
+        '新建行应出现在第 2 页',
+      );
+    } finally {
+      view.unmount();
+      createView.unmount();
+    }
+  });
+});
+
+test('AC-3：delete 成功 → 前缀失效重拉，总数减一', async () => {
+  await withQueryEnv(async ({ wrapper }) => {
+    const view = renderHook(
+      () => ({
+        list: useUsersQuery(BASE_PARAMS),
+        remove: useDeleteUser(),
+      }),
+      { wrapper },
+    );
+    try {
+      await waitFor(() => view.result.current?.list.data, { message: '列表首屏' });
+      assert.equal(view.result.current.list.data.total, 12);
+
+      view.result.current.remove.mutate('u-01');
+      await waitFor(() => view.result.current.list.data?.total === 11, {
+        message: '删除后列表重拉为 11 条',
+      });
+      assert.ok(
+        !view.result.current.list.data.items.some((u) => u.id === 'u-01'),
+        '被删行不应再出现',
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
+test('AC-3：fail 前缀保存 → MSW 400 → ApiError.message 透传（含「保存失败」）', async () => {
+  await withQueryEnv(async ({ wrapper }) => {
+    const view = renderHook(() => useCreateUser(), { wrapper });
+    try {
+      await waitFor(() => view.result.current, { message: 'mutation hook 首屏挂载' });
+      await assert.rejects(
+        () =>
+          view.result.current.mutateAsync({
+            username: 'fail_qa',
+            email: 'fail@example.com',
+            role: 'viewer',
+            status: 'active',
+            note: '',
+          }),
+        (error) => {
+          assert.equal(error.status, 400, '应归一为 http 400');
+          assert.match(error.message, /保存失败/, '信封消息应透传到 ApiError.message');
+          return true;
+        },
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+});

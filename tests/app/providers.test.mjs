@@ -91,6 +91,22 @@ test('AC-1: dev MSW 开关行为不变 — DEV 才发起，VITE_ENABLE_MSW=false
   );
 });
 
+test('BETE-28 QA Bug②：首拉前等 MSW 就绪 — mswReady 放行链路（源码 + 非 dev 即放行）', async () => {
+  const initMsw = readSrc('app/providers/initMsw.ts');
+  assert.ok(initMsw.includes("from '@/api/mswGate'"), 'initMsw 应导入门闩 releaseMswReady');
+  assert.ok(
+    initMsw.includes('.finally(') && initMsw.includes('releaseMswReady()'),
+    'startMock 完成（含失败兜底）后应经 finally 放行门闩',
+  );
+  const client = readSrc('api/client.ts');
+  assert.ok(client.includes('await mswReady'), 'request() 首拉前应 await mswReady');
+  assert.ok(client.includes("from './mswGate'"), 'client 应导入门闩');
+  // node（tsx-loader 不注入 import.meta.env → DEV 为假）门闩模块求值即放行：
+  // 若非如此，node 侧所有 request() 会挂死 —— 此处 await 即行为断言。
+  const { mswReady } = await import('@/api/mswGate');
+  await mswReady;
+});
+
 test('AC-1: 启动失败清晰报错 — StartupErrorBoundary 白盒兜底', () => {
   const boundary = new StartupErrorBoundary({
     children: createElement('div', null, '正常启动'),

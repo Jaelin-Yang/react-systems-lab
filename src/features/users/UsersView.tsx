@@ -8,15 +8,15 @@ import { QUERY_MOBILE, useMediaQuery } from '@/hooks/useMediaQuery';
 import UsersSkeleton from './UsersSkeleton';
 import { buildUserColumns } from './userColumns';
 import type { SortOrder } from './userColumns';
-import { ROLE_OPTIONS, STATUS_OPTIONS } from './placeholderData';
-import type { DemoUser, UserRole, UserStatus } from './placeholderData';
+import { ROLE_OPTIONS, STATUS_OPTIONS } from './userLabels';
+import type { User, UserRole, UserStatus } from '@/api/users';
 import styles from './UsersView.module.less';
 
 interface UsersViewProps {
   status: 'loading' | 'ready';
   /** 列表变更播报（aria-live="polite"，spec §6）。 */
   announcement: string;
-  /** 列表接口失败（演示开关，替换为请求错误态）。 */
+  /** 列表接口失败（Query isError 归一文案，容器传入）。 */
   listError: string | null;
   keyword: string;
   onKeywordChange: (value: string) => void;
@@ -29,7 +29,7 @@ interface UsersViewProps {
   /** 当前筛选命中总数（工具条「共 N 条」）。 */
   total: number;
   /** 当前页数据。 */
-  users: DemoUser[];
+  users: User[];
   page: number;
   pageSize: number;
   sortOrder: SortOrder;
@@ -39,9 +39,9 @@ interface UsersViewProps {
   hasFilters: boolean;
   onClearFilters: () => void;
   onCreate: () => void;
-  onDetail: (user: DemoUser) => void;
-  onEdit: (user: DemoUser) => void;
-  onDelete: (user: DemoUser) => void;
+  onDetail: (user: User) => void;
+  onEdit: (user: User) => void;
+  onDelete: (user: User) => void;
   onRetryList: () => void;
 }
 
@@ -155,7 +155,7 @@ function UsersView({
         ) : listError ? (
           <ErrorState title="用户列表加载失败" detail={listError} onRetry={onRetryList} />
         ) : (
-          <Table<DemoUser>
+          <Table<User>
             rowKey="id"
             columns={columns}
             dataSource={users}

@@ -23,7 +23,12 @@ export const PRODUCTS_PATH = '/api/products';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 10;
-const MAX_PAGE_SIZE = 100;
+/**
+ * 裁定 3（T19）：虚拟模式以 page=1 + 大 pageSize 一次拉全量（≥ 生成总量
+ * 5,284），故上限同步上调到 10,000；普通模式分页语义不变（仍走 pageSize=10
+ * 与常规翻页），仅超大 pageSize 请求被夹取到本上限。
+ */
+export const MAX_PAGE_SIZE = 10_000;
 
 const CATEGORY_VALUES = new Set<string>(['digital', 'home', 'apparel', 'food', 'sports', 'books']);
 const STATUS_VALUES = new Set<string>(['on_sale', 'off_shelf']);

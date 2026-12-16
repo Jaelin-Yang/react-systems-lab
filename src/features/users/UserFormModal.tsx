@@ -3,8 +3,8 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Col, Form, Input, Modal, Row, Select, Switch } from 'antd';
 import { QUERY_MOBILE, useMediaQuery } from '@/hooks/useMediaQuery';
-import { ROLE_OPTIONS } from './placeholderData';
-import type { DemoUser } from './placeholderData';
+import { ROLE_OPTIONS } from './userLabels';
+import type { User } from '@/api/users';
 import { createUserFormSchema } from './userFormSchema';
 import type { UserFormValues } from './userFormSchema';
 import styles from './UserFormModal.module.less';
@@ -12,7 +12,7 @@ import styles from './UserFormModal.module.less';
 interface UserFormModalProps {
   open: boolean;
   /** 编辑目标；null = 新增。 */
-  user: DemoUser | null;
+  user: User | null;
   /** 已存在用户名（唯一性校验，排除自身）。 */
   existingUsernames: string[];
   submitting: boolean;
@@ -22,7 +22,7 @@ interface UserFormModalProps {
   onCancel: () => void;
 }
 
-function initialValuesFor(user: DemoUser | null): UserFormValues {
+function initialValuesFor(user: User | null): UserFormValues {
   if (user) {
     return {
       username: user.username,

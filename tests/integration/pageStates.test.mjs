@@ -10,7 +10,9 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from '../helpers/render.mjs';
+import { createQueryClient } from '@/api/queryClient';
 import UsersPage from '@/features/users/UsersPage';
 import ProductsPage from '@/features/products/ProductsPage';
 import PlaygroundPage from '@/features/playground/PlaygroundPage';
@@ -20,24 +22,39 @@ function countH1(html) {
 }
 
 test('UsersPage：唯一 h1 + 首屏骨架（role=status + 播报）', () => {
-  // UI-05 落地后，占位空态由真实列表流程取代：SSR 首屏为表格骨架，
-  // 就绪/空态/错误分支由 tests/integration/users.test.mjs 覆盖。
-  const html = renderToString(createElement(UsersPage));
-  assert.equal(countH1(html), 1, '应有且仅有一个 h1');
-  assert.match(html, /role="status"/, '加载态应有 role="status"');
-  assert.ok(html.includes('用户列表加载中'), '骨架播报缺失');
-  assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
-  assert.match(html, /ant-btn-primary/, '新增用户应为主按钮');
+  // T18 接线后 SSR 需 QueryClientProvider（useQuery 依赖 QueryClient context）；
+  // Query 挂起即骨架 —— SSR 不跑 effect，首屏无缓存必为 loading。
+  // finally clear()：gcTime=5min 定时器会挂住 node --test 进程（同 dashboard.test.mjs）。
+  const client = createQueryClient();
+  try {
+    const html = renderToString(
+      createElement(QueryClientProvider, { client }, createElement(UsersPage)),
+    );
+    assert.equal(countH1(html), 1, '应有且仅有一个 h1');
+    assert.match(html, /role="status"/, '加载态应有 role="status"');
+    assert.ok(html.includes('用户列表加载中'), '骨架播报缺失');
+    assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
+    assert.match(html, /ant-btn-primary/, '新增用户应为主按钮');
+  } finally {
+    client.clear();
+  }
 });
 
 test('ProductsPage：唯一 h1 + 首屏骨架（role=status + 播报）', () => {
-  // UI-06 落地后，占位错误态由真实列表流程取代：SSR 首屏为列表骨架，
-  // 就绪/空态/错误分支由 tests/integration/products.test.mjs 覆盖。
-  const html = renderToString(createElement(ProductsPage));
-  assert.equal(countH1(html), 1, '应有且仅有一个 h1');
-  assert.match(html, /role="status"/, '加载态应有 role="status"');
-  assert.ok(html.includes('商品列表加载中'), '骨架播报缺失');
-  assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
+  // T19 接线：useQuery 依赖 QueryClient context，SSR 需 Provider；
+  // Query 挂起即骨架。finally clear()：gcTime 定时器挂住 node --test（同上）。
+  const client = createQueryClient();
+  try {
+    const html = renderToString(
+      createElement(QueryClientProvider, { client }, createElement(ProductsPage)),
+    );
+    assert.equal(countH1(html), 1, '应有且仅有一个 h1');
+    assert.match(html, /role="status"/, '加载态应有 role="status"');
+    assert.ok(html.includes('商品列表加载中'), '骨架播报缺失');
+    assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
+  } finally {
+    client.clear();
+  }
 });
 
 test('PlaygroundPage：唯一 h1 + 实验 Tabs + 空结果占位', () => {
@@ -56,25 +73,36 @@ test('ShellLayout：PageErrorBoundary 包裹 Outlet，路由内容渲染在 main
       createElement('div', { 'data-test': 'boundary-marker' }, props.children),
   });
   const { default: ShellLayout } = await import('@/app/layouts/ShellLayout');
-  const html = renderToString(
-    createElement(
-      MemoryRouter,
-      { initialEntries: ['/users'] },
+  // T18 接线：UsersPage 内 useQuery 依赖 QueryClient context，SSR 同样需要 Provider；
+  // finally clear() 防 gcTime 定时器挂住测试进程（同 dashboard.test.mjs AC-1）。
+  const client = createQueryClient();
+  try {
+    const html = renderToString(
       createElement(
-        Routes,
-        null,
+        QueryClientProvider,
+        { client },
         createElement(
-          Route,
-          { element: createElement(ShellLayout) },
-          createElement(Route, { path: '/users', element: createElement(UsersPage) }),
+          MemoryRouter,
+          { initialEntries: ['/users'] },
+          createElement(
+            Routes,
+            null,
+            createElement(
+              Route,
+              { element: createElement(ShellLayout) },
+              createElement(Route, { path: '/users', element: createElement(UsersPage) }),
+            ),
+          ),
         ),
       ),
-    ),
-  );
-  assert.ok(html.includes('boundary-marker'), 'Outlet 未被 PageErrorBoundary 包裹');
-  assert.ok(html.includes('用户列表加载中'), '路由内容未渲染');
-  assert.ok(html.includes('id="main"'), '主内容区缺失');
-  const markerIndex = html.indexOf('boundary-marker');
-  const pageIndex = html.indexOf('用户列表加载中');
-  assert.ok(markerIndex < pageIndex, '页面内容应在边界之内');
+    );
+    assert.ok(html.includes('boundary-marker'), 'Outlet 未被 PageErrorBoundary 包裹');
+    assert.ok(html.includes('用户列表加载中'), '路由内容未渲染');
+    assert.ok(html.includes('id="main"'), '主内容区缺失');
+    const markerIndex = html.indexOf('boundary-marker');
+    const pageIndex = html.indexOf('用户列表加载中');
+    assert.ok(markerIndex < pageIndex, '页面内容应在边界之内');
+  } finally {
+    client.clear();
+  }
 });

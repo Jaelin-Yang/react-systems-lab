@@ -1,7 +1,7 @@
 import { Button } from 'antd';
 import { RightOutlined } from '@ant-design/icons';
 import EmptyState from '@/components/EmptyState/EmptyState';
-import type { ActivityItem } from './placeholderData';
+import type { ActivityItem } from '@/api/dashboard';
 import styles from './RecentActivityCard.module.less';
 
 /** 折叠时展示的活动条数（线框 UI-04 前 3 条）。 */

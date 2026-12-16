@@ -4,8 +4,8 @@ import type { TableProps } from 'antd';
 import StatusTag from '@/components/StatusTag/StatusTag';
 import type { StatusTone } from '@/components/StatusTag/statusTone';
 import ProductThumb from './ProductThumb';
-import type { DemoProduct, ProductStatus } from './placeholderData';
-import { CATEGORY_LABELS, STATUS_LABELS, productImageSrc } from './placeholderData';
+import type { Product, ProductStatus } from '@/api/products';
+import { CATEGORY_LABELS, STATUS_LABELS, productImageSrc } from './productLabels';
 import styles from './productColumns.module.less';
 
 /** 状态 → StatusTag 语义色（在售 success / 下架 default，spec §2.2）。 */
@@ -31,16 +31,16 @@ export const VIRTUAL_HEADERS = {
 
 // ---------- 单元格内容（Table 列与虚拟行复用，保证两模式视觉一致） ----------
 
-export function renderImageCell(product: DemoProduct): ReactNode {
+export function renderImageCell(product: Product): ReactNode {
   return <ProductThumb src={productImageSrc(product)} alt={product.name} size={40} />;
 }
 
-export function renderNameCell(product: DemoProduct): ReactNode {
+export function renderNameCell(product: Product): ReactNode {
   return <span className={styles.name}>{product.name}</span>;
 }
 
 /** 移动端「图片 + 名称」合并单元（spec §4.3）。 */
-export function renderMergedCell(product: DemoProduct): ReactNode {
+export function renderMergedCell(product: Product): ReactNode {
   return (
     <span className={styles.mergedCell}>
       <ProductThumb src={productImageSrc(product)} alt={product.name} size={40} />
@@ -49,27 +49,27 @@ export function renderMergedCell(product: DemoProduct): ReactNode {
   );
 }
 
-export function renderCategoryCell(product: DemoProduct): ReactNode {
+export function renderCategoryCell(product: Product): ReactNode {
   return <span className={styles.category}>{CATEGORY_LABELS[product.category]}</span>;
 }
 
-export function renderPriceCell(product: DemoProduct): ReactNode {
+export function renderPriceCell(product: Product): ReactNode {
   return <span className={styles.price}>¥{product.price.toFixed(2)}</span>;
 }
 
-export function renderStockCell(product: DemoProduct): ReactNode {
+export function renderStockCell(product: Product): ReactNode {
   return <span className={styles.stock}>{product.stock}</span>;
 }
 
-export function renderStatusCell(product: DemoProduct): ReactNode {
+export function renderStatusCell(product: Product): ReactNode {
   return (
     <StatusTag tone={productStatusTone(product.status)}>{STATUS_LABELS[product.status]}</StatusTag>
   );
 }
 
 export function renderActionsCell(
-  product: DemoProduct,
-  onDetail: (product: DemoProduct) => void,
+  product: Product,
+  onDetail: (product: Product) => void,
 ): ReactNode {
   return (
     <span className={styles.actionRow}>
@@ -92,7 +92,7 @@ export function renderActionsCell(
 // ---------- antd Table 列策略 ----------
 
 interface ProductColumnActions {
-  onDetail: (product: DemoProduct) => void;
+  onDetail: (product: Product) => void;
 }
 
 interface BuildProductColumnsOptions {
@@ -101,7 +101,7 @@ interface BuildProductColumnsOptions {
   actions: ProductColumnActions;
 }
 
-type ProductColumn = NonNullable<TableProps<DemoProduct>['columns']>[number];
+type ProductColumn = NonNullable<TableProps<Product>['columns']>[number];
 
 /**
  * 商品表格列（纯函数，便于单测桌面/移动两套列策略）。
@@ -116,7 +116,7 @@ export function buildProductColumns({
     title: '操作',
     width: isMobile ? 88 : 92,
     fixed: isMobile ? undefined : 'right',
-    render: (_value: unknown, product: DemoProduct): ReactNode =>
+    render: (_value: unknown, product: Product): ReactNode =>
       renderActionsCell(product, actions.onDetail),
   };
 
@@ -125,19 +125,19 @@ export function buildProductColumns({
       {
         key: 'product',
         title: '商品名称',
-        render: (_value: unknown, product: DemoProduct): ReactNode => renderMergedCell(product),
+        render: (_value: unknown, product: Product): ReactNode => renderMergedCell(product),
       },
       {
         key: 'price',
         title: '价格',
         width: 96,
-        render: (_value: unknown, product: DemoProduct): ReactNode => renderPriceCell(product),
+        render: (_value: unknown, product: Product): ReactNode => renderPriceCell(product),
       },
       {
         key: 'status',
         title: '状态',
         width: 88,
-        render: (_value: unknown, product: DemoProduct): ReactNode => renderStatusCell(product),
+        render: (_value: unknown, product: Product): ReactNode => renderStatusCell(product),
       },
       actionsColumn,
     ];
@@ -148,37 +148,37 @@ export function buildProductColumns({
       key: 'image',
       title: '图片',
       width: 72,
-      render: (_value: unknown, product: DemoProduct): ReactNode => renderImageCell(product),
+      render: (_value: unknown, product: Product): ReactNode => renderImageCell(product),
     },
     {
       key: 'name',
       title: '商品名称',
       ellipsis: true,
-      render: (_value: unknown, product: DemoProduct): ReactNode => renderNameCell(product),
+      render: (_value: unknown, product: Product): ReactNode => renderNameCell(product),
     },
     {
       key: 'category',
       title: '分类',
       width: 96,
-      render: (_value: unknown, product: DemoProduct): ReactNode => renderCategoryCell(product),
+      render: (_value: unknown, product: Product): ReactNode => renderCategoryCell(product),
     },
     {
       key: 'price',
       title: '价格',
       width: 108,
-      render: (_value: unknown, product: DemoProduct): ReactNode => renderPriceCell(product),
+      render: (_value: unknown, product: Product): ReactNode => renderPriceCell(product),
     },
     {
       key: 'stock',
       title: '库存',
       width: 84,
-      render: (_value: unknown, product: DemoProduct): ReactNode => renderStockCell(product),
+      render: (_value: unknown, product: Product): ReactNode => renderStockCell(product),
     },
     {
       key: 'status',
       title: '状态',
       width: 96,
-      render: (_value: unknown, product: DemoProduct): ReactNode => renderStatusCell(product),
+      render: (_value: unknown, product: Product): ReactNode => renderStatusCell(product),
     },
     actionsColumn,
   ];

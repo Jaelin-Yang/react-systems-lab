@@ -2,6 +2,7 @@ import axios from 'axios';
 import type { ApiRequestConfig } from './types';
 import { toApiError } from './errors';
 import { setupInterceptors } from './interceptors';
+import { mswReady } from './mswGate';
 
 /**
  * 统一 Axios Client（T07 实例 / T08 拦截器）：
@@ -32,8 +33,12 @@ export { parseEnvelope } from './parse';
  * （拦截器 → 传输 → 错误归一），被中止的请求归一为 `ApiError(kind='cancel')`，
  * 与 business/http/timeout/network 严格分型；"新输入取消旧请求"的竞态机制见
  * `abortScope.ts`（`createAbortScope`）。
+ *
+ * 启动门闩（BETE-28 QA Bug②）：首拉前 await mswReady —— dev 下等 MSW
+ * Service Worker 接管后再发，防首拉旁路真实网络；非 dev 该 Promise 已放行。
  */
 export async function request<T>(config: ApiRequestConfig): Promise<T> {
+  await mswReady;
   try {
     const res = await apiClient.request<unknown>(config);
     return res.data as T;

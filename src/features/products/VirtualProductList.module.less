@@ -30,19 +30,17 @@
   white-space: nowrap;
 }
 
-/* 全高占位（total × 56px）：滚动条比例真实；窗口绝对定位覆盖其上。 */
+/* 全高占位（total × 56px，getTotalSize()）：滚动条比例真实；行绝对定位覆盖其上。 */
 .canvas {
   position: relative;
 }
 
-.window {
+/* 虚拟行：绝对定位 + transform 到 virtualRow.start（@tanstack/react-virtual）。 */
+.row {
   position: absolute;
   top: 0;
   right: 0;
   left: 0;
-}
-
-.row {
   display: grid;
   gap: var(--space-3);
   align-items: center;

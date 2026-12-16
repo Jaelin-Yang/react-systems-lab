@@ -25,7 +25,7 @@ const BASE_URL = 'http://127.0.0.1:5277';
 
 const VIRTUAL_TABLE = '[role="table"][aria-label="商品列表（虚拟滚动）"]';
 
-/** 等商品页就绪：唯一 h1 + 普通模式表格首行（首屏骨架 400ms 后转就绪）。 */
+/** 等商品页就绪：唯一 h1 + 普通模式表格首行（Query 首拉完成前为骨架）。 */
 async function waitProductsReady(session) {
   await waitFor(
     () => session.evaluate(`document.querySelector('h1')?.textContent === '商品管理'`),
@@ -210,7 +210,8 @@ describe('UI-06 商品管理 浏览器行为实测（headless Chrome + CDP）', 
     );
     assert.equal(await inputValue(session, '搜索商品名或编号'), 'SKU-00001', '切回后搜索框仍保持');
     assert.match(await session.evaluate(`document.body.textContent`), /共 1 条/);
-    assert.match(await session.evaluate(`document.body.textContent`), /无线耳机 A01/);
+    // 过滤 q=SKU-00001 命中的是生成行（genIndex 0 → digital 池 → 蓝牙音箱 A01），非锚点。
+    assert.match(await session.evaluate(`document.body.textContent`), /蓝牙音箱 A01/);
 
     // 重置边界：一键清空筛选恢复全量。
     await clickElement(
@@ -276,7 +277,8 @@ describe('UI-06 商品管理 浏览器行为实测（headless Chrome + CDP）', 
     const drawerText = await session.evaluate(
       `document.querySelector('.ant-drawer')?.textContent ?? ''`,
     );
-    for (const expected of ['无线耳机 A01', 'SKU-00001', '¥19.00', '商品名称', '描述']) {
+    // 首行 = 锚点 p_001（插入序，无排序）：无线耳机 A01 / SKU-1001 / 199 元。
+    for (const expected of ['无线耳机 A01', 'SKU-1001', '¥199.00', '商品名称', '描述']) {
       assert.ok(drawerText.includes(expected), `抽屉缺少字段/值：${expected}`);
     }
     assert.ok(!drawerText.includes('编辑'), '只读抽屉不应有编辑入口（页面无商品 CRUD）');

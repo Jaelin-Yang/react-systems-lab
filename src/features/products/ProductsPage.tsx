@@ -2,36 +2,32 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import DetailDrawer from '@/components/DetailDrawer/DetailDrawer';
 import type { DetailItem } from '@/components/DetailDrawer/DetailDrawer';
 import StatusTag from '@/components/StatusTag/StatusTag';
+import type { Product, ProductCategory, ProductListParams, ProductStatus } from '@/api/products';
 import ProductsView from './ProductsView';
 import ProductThumb from './ProductThumb';
-import {
-  CATEGORY_LABELS,
-  DEMO_PRODUCTS,
-  DEMO_STATES,
-  STATUS_LABELS,
-  productImageSrc,
-} from './placeholderData';
-import type { DemoProduct, DisplayMode, ProductCategory, ProductStatus } from './placeholderData';
+import { CATEGORY_LABELS, STATUS_LABELS, productImageSrc } from './productLabels';
+import type { DisplayMode } from './productLabels';
 import { productStatusTone } from './productColumns';
+import { useProductsQuery } from './hooks/queries';
 
-/** 首屏骨架时长（演示首拉；spec §5.3：>300ms 才上 Loading）。 */
-const INITIAL_LOAD_MS = 400;
 /** 搜索防抖（输入停顿 300ms 后自动生效）。 */
 const SEARCH_DEBOUNCE_MS = 300;
 const PAGE_SIZE = 10;
+/**
+ * 虚拟模式全量拉取 pageSize（裁定 3）：page=1 + 大 pageSize 一次取全量，
+ * ≥ 生成总量 5,284（MSW MAX_PAGE_SIZE=10_000 同步夹取）；与普通模式 pageSize=10
+ * 自然分 Query Key、互不串缓存。
+ */
+const VIRTUAL_PAGE_SIZE = 10_000;
 
 /**
- * 商品管理页面容器（UI-06）：首屏骨架 → 就绪；搜索防抖 + 分类/状态筛选 +
- * 分页 / 虚拟列表双模式；详情抽屉只读（页面无 CUD，wireframe §3）；
- * 数据为页面级演示数据 placeholderData.ts（非 mock 文件，AC-6）。
+ * 商品管理页面容器（UI-06 / T19）：列表数据链 = service → MSW HTTP → Query
+ * （AC-4：参数整体进 Key，虚拟/普通因 pageSize 不同分键）；搜索防抖 +
+ * 分类/状态筛选 + 分页 / 虚拟列表双模式；详情抽屉只读（页面无 CUD，
+ * wireframe §3）—— 交互与迁移前一致，仅数据来源换为 HTTP。
  */
 function ProductsPage() {
-  const [status, setStatus] = useState<'loading' | 'ready'>('loading');
   const [announcement, setAnnouncement] = useState('');
-  const [listError, setListError] = useState<string | null>(
-    DEMO_STATES.list === 'error' ? 'GET /api/products → 500（演示错误）' : null,
-  );
-
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<ProductCategory | undefined>(undefined);
@@ -39,47 +35,46 @@ function ProductsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [mode, setMode] = useState<DisplayMode>('normal');
-  const [drawerProduct, setDrawerProduct] = useState<DemoProduct | null>(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setStatus('ready'), INITIAL_LOAD_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  const [drawerProduct, setDrawerProduct] = useState<Product | null>(null);
 
   // 防抖生效时同步回第 1 页（setPage 在 setTimeout 回调内，非 effect 同步 setState）。
+  // 等值守卫（BETE-28 QA Bug① 同型）：挂载/StrictMode 重挂载的首跑 keyword 未变化，
+  // 不得重置页码 —— 否则首载 300ms 窗口内的分页点击会被遗留定时器踩回第 1 页。
   useEffect(() => {
     const timer = setTimeout(() => {
-      setKeyword(keywordInput);
-      setPage(1);
+      if (keyword !== keywordInput) {
+        setKeyword(keywordInput);
+        setPage(1);
+      }
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [keywordInput]);
+  }, [keywordInput, keyword]);
 
-  const filtered = useMemo(() => {
-    const needle = keyword.trim().toLowerCase();
-    return DEMO_PRODUCTS.filter((product) => {
-      const matchesKeyword =
-        needle === '' ||
-        product.name.toLowerCase().includes(needle) ||
-        product.sku.toLowerCase().includes(needle);
-      const matchesCategory = categoryFilter === undefined || product.category === categoryFilter;
-      const matchesStatus = statusFilter === undefined || product.status === statusFilter;
-      return matchesKeyword && matchesCategory && matchesStatus;
-    });
-  }, [keyword, categoryFilter, statusFilter]);
+  // 列表参数整体进 Query Key：任一参数变化 = 新缓存条目，互不串写（AC-4）。
+  // 虚拟模式 page 恒为 1 + 大 pageSize 一次取全；普通模式按页翻（裁定 3）。
+  const listParams = useMemo<ProductListParams>(() => {
+    const filters = {
+      q: keyword.trim() !== '' ? keyword.trim() : undefined,
+      category: categoryFilter,
+      status: statusFilter,
+    };
+    return mode === 'virtual'
+      ? { ...filters, page: 1, pageSize: VIRTUAL_PAGE_SIZE }
+      : { ...filters, page, pageSize };
+  }, [keyword, categoryFilter, statusFilter, mode, page, pageSize]);
 
-  const total = filtered.length;
+  const listQuery = useProductsQuery(listParams);
+  const { refetch: refetchList } = listQuery;
+
+  // 普通模式：Query 已按 page/pageSize 返回当前页；虚拟模式：返回筛选后全量。
+  const products = listQuery.data?.items ?? [];
+  const total = listQuery.data?.total ?? 0;
+  const status = listQuery.isPending ? 'loading' : 'ready';
+  const listError = listQuery.isError ? `GET /api/products → ${listQuery.error.message}` : null;
+
   const effectivePage = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
   const hasFilters =
     keyword.trim() !== '' || categoryFilter !== undefined || statusFilter !== undefined;
-  // 普通模式给当前页；虚拟模式给筛选后全量（虚拟列表自己窗口化，不分页）。
-  const products = useMemo(
-    () =>
-      mode === 'virtual'
-        ? filtered
-        : filtered.slice((effectivePage - 1) * pageSize, effectivePage * pageSize),
-    [filtered, mode, effectivePage, pageSize],
-  );
 
   const handleSearch = useCallback(() => {
     setKeyword(keywordInput);
@@ -122,9 +117,9 @@ function ProductsPage() {
   }, []);
 
   const handleRetryList = useCallback(() => {
-    setListError(null);
+    void refetchList();
     setAnnouncement('商品列表已重新加载');
-  }, []);
+  }, [refetchList]);
 
   const drawerItems: DetailItem[] = drawerProduct
     ? [
