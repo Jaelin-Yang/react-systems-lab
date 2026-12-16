@@ -14,7 +14,7 @@
 | 分支     | `feat/perf-phase5`（基线 main @ `a079977`，测试基线 248/248） |
 | 数据     | MSW 确定性 Mock（BETE-28，5,000+ 行），无真实网络             |
 
-后续阶段补充：浏览器与设备（T22/T23 手工测量）、`rollup-plugin-visualizer` 输出（T24）。
+后续阶段补充：浏览器与设备（T23 手工测量；T22 为 node:test 无浏览器环境，dev/prod 差异见 T22 节）、`rollup-plugin-visualizer` 输出（T24）。
 
 ## T21 — 首屏 chunk 与路由级分包（2026-12-16）
 
@@ -66,9 +66,84 @@ node --experimental-test-module-mocks --import ./tests/helpers/register.mjs \
 - 体积为磁盘文件大小（gzip level 9 本地计算），非网络传输测量；无线上环境，不声称线上收益（L1）。
 - 构建体积在同输入下确定性可复现；本节无耗时类数据。
 
+## T22 — Profiler 测量驱动的渲染优化（2026-12-16）
+
+> 裁定 4：测试只断言 render/commit 次数，**不**断言耗时；本节耗时数据为 dev 模式诊断采样（不作普遍结论），可复现入口见下。
+
+### 复现步骤
+
+```bash
+npm test          # 全量 255/255（含 tests/integration/renderOptimization.test.mjs，5 个 T22 用例）
+# 单独跑 T22：
+node --experimental-test-module-mocks --import ./tests/helpers/register.mjs \
+  --test tests/integration/renderOptimization.test.mjs
+```
+
+### 测量方法（计数口径）
+
+- **计数代理**：`mock.module` 把被测组件的子组件换成计数代理（`TrendBadge`→StatCard、`EmptyState`→RecentActivityCard、`PageHeader`→DashboardView）。父级每次重渲染都创建新的子元素 → 代理函数执行 +1；memo bailout 时子元素引用不变、React 跳过 → 代理不执行。**代理计数 == 被测组件 render 次数**。
+- **Profiler 只做两件事**：commit 同步（驱动器等 `onRender` 落账再断言）+ 耗时诊断输出。实证：`onRender` 在被包裹子树的**任意** commit 都触发（含子组件内部 state 提交，如 antd Wave），不能用来隔离 memo bailout——所以断言一律走代理，不走 Profiler。
+- 驱动器：函数组件 `useState` force（`setTick(i)` 用互异值，避免 React bailout），每场景挂载 + 5 次父级更新。
+- `TrendChartCard` 整块 stub：真实 `ChartSlot` 挂载会动态 import echarts（node 下无 canvas），且图表不在本文件计数口径内。
+
+### 成对数据（问题场景 → Profiler 测量 → 优化 → 复测）
+
+**① memo(StatCard)**（4 卡 × 挂载 + 5 次父更新，期望 24 → 4）
+
+| 场景（同输入、同驱动）   | render 次数（before） | render 次数（after） |
+| ------------------------ | --------------------: | -------------------: |
+| 无 memo 边界（命名导出） |                  24 ✗ |              **4** ✓ |
+| memo 默认导出（优化后）  |                  24 ✗ |              **4** ✓ |
+
+- before 实测（改动前源码，`default` 尚未 memo 化，故「memo」场景也是 24）：`render=24（挂载 4 + 5 次更新）`。
+- after 实测：无 memo 边界 `render=24`；memo 后 `render=4`（仅挂载）。
+- Profiler actualDuration 采样（dev，ms）：无 memo `[6.786, 1.340, 0.595, 0.498, 0.717, 0.556]` vs memo `[1.136, 0.058, 0.044, 0.041, 0.045, 0.041]`——更新期 4 卡合计从 ~0.5–1.3ms 降到 ~0.04ms 量级（dev 采样，仅作方向性参考）。
+
+**② memo(RecentActivityCard) + onToggle 稳定引用**（items 空 → EmptyState 代理计数，挂载 + 5 次更新）
+
+| 场景                                  | render（before） | render（after） |
+| ------------------------------------- | ---------------: | --------------: |
+| 无 memo 边界（优化前组件）            |              6 ✗ |             6 ✗ |
+| memo + 内联箭头 `onToggle={() => {}}` |              6 ✗ |     6 ✗（击穿） |
+| memo + useCallback 稳定引用           |              6 ✗ |         **1** ✓ |
+
+- before（无 memo）：inline 与 stable 均 `render=6（挂载 1 + 5 次更新）`——当时组件未 memo，回调稳不稳定无关。
+- after：memo 已在位，内联箭头仍 `render=6`（**问题场景**：每次父渲染新函数击穿 memo）；DashboardPage 改 `handleToggleActivity = useCallback(...)` 后 `render=1`（仅挂载）。
+- Profiler 采样（dev，ms）：内联 `[0.239, 0.166, 0.186, 0.172, 0.173, 0.191]` vs 稳定 `[0.340, 0.011, 0.010, 0.030, 0.010, 0.010]`。
+- 源码接线断言：`renderOptimization.test.mjs`「DashboardPage 源码 —— onToggleActivity 走 useCallback」锁定 `useCallback` 写法且禁止内联回潮。
+
+**③ DashboardView 整页**（真实 READY props，PageHeader 代理计数本体，TrendBadge 代理计数统计卡）
+
+| 指标                          | before | after |
+| ----------------------------- | -----: | ----: |
+| DashboardView 本体（未 memo） |      6 |     6 |
+| 4 张统计卡 render             |     24 | **4** |
+
+- after：视图本体每次父更新仍渲染（见「已测不做」①），但统计卡已被 memo 保护保持 4 次。
+- Profiler 采样（dev，ms，after）：`[50.074, 0.603, 0.595, 0.361, 0.365, 0.491, 0.944]`——首项为挂载（含 antd 首渲染），更新期稳定在 ~0.4–0.9ms。
+
+### 已测不做记录（裁定 1/4）
+
+| 候选优化              | 实测（真实状态迁移序列）                     | 实测（稳定 props 对照）      | 结论     |
+| --------------------- | -------------------------------------------- | ---------------------------- | -------- |
+| `memo(DashboardView)` | 6 次渲染 = **0 次 bailout**（每次都改 prop） | 1 次（机制成立，可 bailout） | **不做** |
+
+- **不做理由**：真实页面每次用户操作（刷新 / 展开 / 切 7·30 天 / 播报）至少改变一个 prop，memo 比较全失败 → 0 收益；稳定 props 场景仅对应父级纯噪声重渲染，而 DashboardView 本体更新渲染 ~0.4–0.9ms（dev），且子组件已各自 memo 保护——按裁定 1「无测量收益的 memo 化一律不做」。
+- `STAT_ICONS` / `STAT_TONES` 已是模块级常量（非每渲染新建）；活动列表 `slice(0, 3)` 为 O(3)，`useMemo` 包裹无收益 → 不做。
+
+### Context 扩散识别（AC-2）
+
+- 全仓 `src/` **零** `createContext`（自定义 Context 不存在）。
+- 库 Context 使用面两处：`ConfigProvider theme={antdTheme}`（`src/theme/antdTheme.ts` 模块级常量）、`QueryClientProvider client={appQueryClient}`（`src/api/queryClient.ts` 模块级单例）。均为**恒定引用**，Provider value 无每次渲染新建对象 → **无扩散，无需处置**（记录即结）。
+
+### 开发 / 生产模式测量差异
+
+- render 次数：**确定性，dev/prod 一致**（本节数字即断言口径，任何模式复现相同）。
+- 耗时数据：本节 `actualDuration` 为 **React dev 构建**（未压缩 + 额外校验）采样，绝对值偏大且机器相关，只作方向性参考；**生产口径测量路径** = `npm run build && vite preview` + React DevTools Profiler 录制，或 Playground「重复渲染」实验（`performance.now()` 计时，纯函数 render 计数与耗时对照）。
+- 波动与限制：单机单次采样不作普遍结论（口径见报告头）；Profiler 含子组件内部 commit（antd Wave 等），duration 序列长度可 ≥ render 数——断言不依赖它。
+
 ## 待续
 
-- **T22**：Profiler 测量驱动的渲染优化（断言只计 render/commit 次数；耗时数据走手工测量 + Playground 演示）。
 - **T23**：筛选链路 deferred 优化（或「已测无收益」）+ 滚动/筛选/空态三态核验。
 - **T24**：`rollup-plugin-visualizer` 输出 + chunk 审查 + 重复依赖/polyfill 结论。
 - **T25**：补齐环境（浏览器/设备）、测量步骤、波动与限制、未解决问题，形成终版对照。

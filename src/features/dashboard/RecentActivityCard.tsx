@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Button } from 'antd';
 import { RightOutlined } from '@ant-design/icons';
 import EmptyState from '@/components/EmptyState/EmptyState';
@@ -18,8 +19,12 @@ interface RecentActivityCardProps {
  * 最近活动卡（线框 UI-04）：状态点 + 事件文字 + 相对时间；
  * 「全部」展开更多条目（无独立活动列表页，故为页内展开）。
  * 空态为 EmptyState（spec §5.3：原因 + 下一步）。
+ *
+ * T22（BETE-31 AC-2）：memo 化，前提是 onToggle 为稳定引用
+ * （DashboardPage 的 handleToggleActivity 走 useCallback ——
+ * 内联箭头会击穿 memo，成对实测见性能报告 T22）。
  */
-function RecentActivityCard({ items, expanded, onToggle }: RecentActivityCardProps) {
+export function RecentActivityCard({ items, expanded, onToggle }: RecentActivityCardProps) {
   const visible = expanded ? items : items.slice(0, COLLAPSED_COUNT);
 
   return (
@@ -61,4 +66,4 @@ function RecentActivityCard({ items, expanded, onToggle }: RecentActivityCardPro
   );
 }
 
-export default RecentActivityCard;
+export default memo(RecentActivityCard);
