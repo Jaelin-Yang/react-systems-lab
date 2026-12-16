@@ -9,7 +9,13 @@ import UserFormModal from './UserFormModal';
 import type { UserFormValues } from './UserFormModal';
 import UsersView from './UsersView';
 import { ROLE_LABELS, STATUS_LABELS } from './userLabels';
-import { useCreateUser, useDeleteUser, useUpdateUser, useUsersQuery } from './hooks/queries';
+import {
+  useAllUsernamesQuery,
+  useCreateUser,
+  useDeleteUser,
+  useUpdateUser,
+  useUsersQuery,
+} from './hooks/queries';
 import { userStatusTone } from './userColumns';
 import type { SortOrder } from './userColumns';
 
@@ -81,6 +87,8 @@ function UsersPage() {
   );
 
   const listQuery = useUsersQuery(listParams);
+  // BETE-29 AC-1：弹窗打开时拉全量用户名做跨页重名预检（当前页 users 只含本页）。
+  const allUsersQuery = useAllUsernamesQuery(modal.open);
   const { mutate: createMutate } = useCreateUser();
   const { mutate: updateMutate } = useUpdateUser();
   const { mutate: deleteMutate } = useDeleteUser();
@@ -90,6 +98,8 @@ function UsersPage() {
   const total = listQuery.data?.total ?? 0;
   const status = listQuery.isPending ? 'loading' : 'ready';
   const listError = listQuery.isError ? `GET /api/users → ${listQuery.error.message}` : null;
+  // 全量未到位（首开加载中/请求失败）→ 回退当前页集合，服务端 400 兜底仍在。
+  const existingUsernames = (allUsersQuery.data?.items ?? users).map((user) => user.username);
 
   // 展示层页码夹取：数据未到位或删除末页行后，高亮不超过真实末页。
   const effectivePage = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
@@ -252,7 +262,7 @@ function UsersPage() {
       <UserFormModal
         open={modal.open}
         user={modal.user}
-        existingUsernames={users.map((user) => user.username)}
+        existingUsernames={existingUsernames}
         submitting={modal.submitting}
         error={modal.error}
         onSubmit={handleSave}

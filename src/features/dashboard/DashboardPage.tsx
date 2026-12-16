@@ -40,6 +40,10 @@ function DashboardPage() {
   const trendQuery = useDashboardTrendQuery(range);
   const activitiesQuery = useDashboardActivitiesQuery();
   const invalidateAll = useDashboardRefresh();
+  // refetch 稳定引用解构（BETE-29 AC-4）：useCallback 依赖不再挂整查询对象。
+  const { refetch: refetchStats } = statsQuery;
+  const { refetch: refetchTrend } = trendQuery;
+  const { refetch: refetchActivities } = activitiesQuery;
 
   // 首屏骨架：统计/活动任一未定稿即 loading；图表区单独局部 loading
   const status: 'loading' | 'ready' =
@@ -55,6 +59,25 @@ function DashboardPage() {
     trendQuery.error instanceof Error
       ? `GET /api/dashboard/trend → ${trendQuery.error.message}`
       : 'GET /api/dashboard/trend → 请求失败';
+
+  // BETE-29 AC-2：stats/activities 失败不再静默渲染空态 —— 派生页面级错误详情
+  //（与 trendErrorDetail 同格式），下传 view 整体替换为 ErrorState（含重试）。
+  const overviewErrorParts: string[] = [];
+  if (statsQuery.isError) {
+    overviewErrorParts.push(
+      statsQuery.error instanceof Error
+        ? `GET /api/dashboard/stats → ${statsQuery.error.message}`
+        : 'GET /api/dashboard/stats → 请求失败',
+    );
+  }
+  if (activitiesQuery.isError) {
+    overviewErrorParts.push(
+      activitiesQuery.error instanceof Error
+        ? `GET /api/dashboard/activities → ${activitiesQuery.error.message}`
+        : 'GET /api/dashboard/activities → 请求失败',
+    );
+  }
+  const overviewError = overviewErrorParts.length > 0 ? overviewErrorParts.join('；') : null;
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -74,10 +97,17 @@ function DashboardPage() {
     setRange(next);
   }, []);
 
-  // 仅重拉图表区（线框「重试仅重拉图表」）；empty 态重新加载同此路径
+  // 仅重拉图表区（线框「重试仅重拉图表」）；empty 态重新加载同此路径。
+  // 依赖用解构出的稳定 refetch（BETE-29 AC-4），不再依赖每渲染新建的查询对象。
   const handleRetryTrend = useCallback(() => {
-    void trendQuery.refetch();
-  }, [trendQuery]);
+    void refetchTrend();
+  }, [refetchTrend]);
+
+  // 页面级错误态重试（BETE-29 AC-2）：stats 与活动一并重拉。
+  const handleRetryOverview = useCallback(() => {
+    void refetchStats();
+    void refetchActivities();
+  }, [refetchStats, refetchActivities]);
 
   return (
     <DashboardView
@@ -91,12 +121,14 @@ function DashboardPage() {
       trendState={trendState}
       trendPoints={trendPoints}
       trendErrorDetail={trendErrorDetail}
+      overviewError={overviewError}
       activityItems={activitiesQuery.data ?? []}
       activityExpanded={activityExpanded}
       onToggleActivity={() => setActivityExpanded((prev) => !prev)}
       onRefresh={handleRefresh}
       onRangeChange={handleRangeChange}
       onRetryTrend={handleRetryTrend}
+      onRetryOverview={handleRetryOverview}
     />
   );
 }

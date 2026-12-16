@@ -140,6 +140,53 @@ test('AC-5：搜索参数整体进 Key —— 换参数换条目，旧缓存保�
   });
 });
 
+test('BETE-29 AC-3：翻页换 Key 过渡期保留上一页数据（keepPreviousData，不闪无数据骨架）', async () => {
+  await withQueryEnv(async ({ wrapper }) => {
+    // 观察数组：在 hookFn 内逐次快照渲染结果，避免对异步 root.render 做同步断言。
+    const observed = [];
+    const view = renderHook(
+      (params) => {
+        const query = useProductsQuery(params);
+        observed.push({
+          isPending: query.isPending,
+          isPlaceholderData: query.isPlaceholderData,
+          data: query.data,
+        });
+        return query;
+      },
+      { wrapper, initialProps: { page: 1, pageSize: 10 } },
+    );
+    try {
+      await waitFor(() => view.result.current?.data?.items.length === 10, {
+        message: '首页加载（pageSize=10 取前 10 条）',
+      });
+      assert.equal(view.result.current.data.items[0].id, 'p_001', '首页首行 p_001');
+      // 首屏就绪后再切页：清空观察，只记录换 Key 过渡期
+      observed.length = 0;
+
+      view.render({ page: 2, pageSize: 10 });
+      await waitFor(() => view.result.current?.data?.items[0]?.id === 'p_011', {
+        message: '第 2 页加载（首行 p_011）',
+      });
+
+      assert.ok(
+        observed.some((entry) => entry.isPlaceholderData),
+        '换 Key 过渡期应出现 isPlaceholderData=true（上一页数据顶位）',
+      );
+      assert.ok(
+        !observed.some((entry) => entry.isPending && entry.data === undefined),
+        '过渡期不得出现无数据的 pending（页面骨架触发条件）',
+      );
+      assert.ok(
+        observed.some((entry) => entry.data?.items[0]?.id === 'p_001'),
+        '过渡期应以首页数据顶位渲染',
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
 test('AC-4：增删改 useMutation —— CRUD 往返一致，详情直写 + 列表精准失效重拉', async () => {
   await withQueryEnv(async ({ client, wrapper }) => {
     const view = renderHook(

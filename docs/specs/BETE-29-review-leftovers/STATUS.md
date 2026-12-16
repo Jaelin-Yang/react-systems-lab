@@ -1,8 +1,8 @@
 # BETE-29-review-leftovers STATUS
 
 ```text
-state: ready
+state: done
 branch: fix/bete-29-leftovers → PR（待开）
-done: （未开始）开单：spec 由 issue 描述转录入库，待 dev 实施
-next: @dev 按 AC-1..5 修复 5 项遗留（minor×3 + nit×2），check.sh 全绿后接力 qa
+done: AC-1..5 全部实施 —— 跨页重名预检（全量用户名 Query + 字段级报错）、Dashboard stats/activities 失败整体 ErrorState+重试、users/products 列表 keepPreviousData 过渡不闪骨架、handleRetryTrend 依赖改稳定 refetch、页头文案去 demo；新增 7 测试（245/245），check.sh ALL PASS
+next: @qa 测试（接力已发）
 ```

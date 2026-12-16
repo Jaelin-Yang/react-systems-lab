@@ -93,7 +93,7 @@ function ProductsView({
     <>
       <PageHeader
         title="商品管理"
-        description={`浏览与筛选演示数据集（共 ${total.toLocaleString('en-US')} 件）`}
+        description={`浏览与筛选商品数据（共 ${total.toLocaleString('en-US')} 件）`}
       />
       <p className={styles.srOnly} aria-live="polite">
         {announcement}

@@ -284,6 +284,8 @@ describe('UI-05 用户管理 浏览器行为实测（headless Chrome + CDP）', 
     await waitUsersReady(session);
 
     // 先到第 2 页，再触发筛选 → 应回第 1 页。
+    // BETE-29 AC-3：换 Key 过渡期 keepPreviousData 顶位旧数据，等待必须
+    // 同时观察分页态与新数据落地，否则会在占位窗口内误判。
     await clickElement(
       session,
       `() => [...document.querySelectorAll('.ant-pagination-item')]
@@ -293,9 +295,10 @@ describe('UI-05 用户管理 浏览器行为实测（headless Chrome + CDP）', 
       () =>
         session.evaluate(
           `document.querySelector('.ant-pagination-item-active')
-            ?.textContent.replace(/\\s+/g, '') === '2'`,
+            ?.textContent.replace(/\\s+/g, '') === '2'
+            && (document.querySelector('.ant-table-tbody')?.textContent ?? '').includes('黄澈')`,
         ),
-      { label: '分页切到第 2 页' },
+      { label: '分页切到第 2 页且数据到位' },
     );
 
     await selectOption(session, '按角色筛选', '管理员');
@@ -303,9 +306,10 @@ describe('UI-05 用户管理 浏览器行为实测（headless Chrome + CDP）', 
       () =>
         session.evaluate(
           `document.querySelector('.ant-pagination-item-active')
-            ?.textContent.replace(/\\s+/g, '') === '1'`,
+            ?.textContent.replace(/\\s+/g, '') === '1'
+            && document.body.textContent.includes('共 3 条')`,
         ),
-      { label: '筛选后回到第 1 页' },
+      { label: '筛选后回到第 1 页且数据到位（共 3 条）' },
     );
     assert.match(await session.evaluate(`document.body.textContent`), /共 3 条/, '管理员应为 3 条');
     assert.equal(await dataRowCount(session), 3, '管理员 3 行应全部渲染');
@@ -323,13 +327,15 @@ describe('UI-05 用户管理 浏览器行为实测（headless Chrome + CDP）', 
         `() => [...document.querySelectorAll('.ant-pagination-item')]
         .find((el) => el.textContent.replace(/\\s+/g, '') === '2')`,
       );
+      // BETE-29 AC-3：过渡期保留上一页数据（不闪骨架），故等待需覆盖新页数据落地。
       await waitFor(
         () =>
           session.evaluate(
             `document.querySelector('.ant-pagination-item-active')
-            ?.textContent.replace(/\\s+/g, '') === '2'`,
+            ?.textContent.replace(/\\s+/g, '') === '2'
+            && (document.querySelector('.ant-table-tbody')?.textContent ?? '').includes('黄澈')`,
           ),
-        { label: '分页切到第 2 页' },
+        { label: '分页切到第 2 页且数据到位' },
       );
       assert.match(
         await session.evaluate(`document.body.textContent`),
@@ -342,6 +348,73 @@ describe('UI-05 用户管理 浏览器行为实测（headless Chrome + CDP）', 
       );
       assert.ok(tbody.includes('黄澈') && tbody.includes('徐澜'), '第 2 页应为黄澈、徐澜');
       assert.ok(!tbody.includes('张三'), '第 2 页不应含第 1 页的张三');
+    },
+  );
+
+  test(
+    'BETE-29 AC-1: 跨页重名预检 — 第 2 页弹窗内输入第 1 页用户名即字段级报错（行为实测，1440）',
+    { timeout: 120_000 },
+    async () => {
+      await openShellPage(session, BASE_URL, '/users', VIEWPORTS.desktop1440);
+      await waitUsersReady(session);
+
+      // 先到第 2 页：张三（第 1 页）不在本页 —— 旧实现的当前页预检在此必然漏判。
+      // BETE-29 AC-3：过渡期 keepPreviousData 顶位第 1 页数据，等待需覆盖新页数据落地。
+      await clickElement(
+        session,
+        `() => [...document.querySelectorAll('.ant-pagination-item')]
+          .find((el) => el.textContent.replace(/\\s+/g, '') === '2')`,
+      );
+      await waitFor(
+        () =>
+          session.evaluate(
+            `document.querySelector('.ant-pagination-item-active')
+              ?.textContent.replace(/\\s+/g, '') === '2'
+              && (document.querySelector('.ant-table-tbody')?.textContent ?? '').includes('黄澈')`,
+          ),
+        { label: '分页切到第 2 页且数据到位' },
+      );
+      const tbody = await session.evaluate(
+        `document.querySelector('.ant-table-tbody')?.textContent ?? ''`,
+      );
+      assert.ok(!tbody.includes('张三'), '前置条件：第 2 页不应含张三');
+
+      // 打开新增弹窗 → 触发全量用户名预检（enabled: modal.open）
+      await clickElement(session, buttonFinder('新增用户'));
+      await waitFor(async () => (await visibleModalText(session))?.includes('新增用户') ?? false, {
+        label: '新增弹窗打开',
+      });
+
+      // 等全量预检 HTTP 完成：openShellPage 清 localStorage 并 reload → 全新
+      // document → performance 时间轴从零开始，pageSize=10000 资源条目出现
+      // 即全量查询（page=1 + 大 pageSize 一次取全）已完成。
+      await waitFor(
+        () =>
+          session.evaluate(
+            `performance.getEntriesByType('resource')
+              .some((e) => e.name.includes('pageSize=10000'))`,
+          ),
+        { label: '全量用户名预检请求落地（pageSize=10000）' },
+      );
+
+      // 输入第 1 页用户名 → 字段级预检命中「用户名已存在」（不提交、不点提交按钮）。
+      // 交替一个非重名探测值触发 onChange：React 值追踪会吞掉同值重派；
+      // 若首次输入早于全量数据进 React 树，下一轮重输「张三」即可再次校验。
+      await waitFor(
+        async () => {
+          await typeIntoPlaceholder(session, '请输入用户名', '张三');
+          if (((await visibleModalText(session)) ?? '').includes('用户名已存在')) return true;
+          await typeIntoPlaceholder(session, '请输入用户名', 'zz_probe');
+          return false;
+        },
+        { timeoutMs: 15_000, label: '跨页重名字段级报错（未提交）' },
+      );
+      assert.ok(await hasVisibleModal(session), '仅字段级预检报错，弹窗不应关闭');
+
+      await clickElement(session, modalButtonFinder('取消'));
+      await waitFor(async () => !(await hasVisibleModal(session)), {
+        label: '取消关闭弹窗',
+      });
     },
   );
 

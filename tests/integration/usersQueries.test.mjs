@@ -13,7 +13,13 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
 import { getUsers } from '@/api/users';
 import { renderHook, waitFor } from '../helpers/renderHook.mjs';
-import { useCreateUser, useDeleteUser, useUsersQuery } from '@/features/users/hooks/queries';
+import {
+  ALL_USERS_PARAMS,
+  useAllUsernamesQuery,
+  useCreateUser,
+  useDeleteUser,
+  useUsersQuery,
+} from '@/features/users/hooks/queries';
 import { createQueryClient } from '@/api/queryClient';
 import { userKeys } from '@/api/queryKeys';
 import { createMockServer } from '@/mocks/server';
@@ -87,6 +93,90 @@ test('AC-3：参数整体进 Key —— q 变化换缓存条目，旧条目保�
       const searchData = client.getQueryData(userKeys.list(SEARCH_PARAMS));
       assert.equal(searchData.total, 1, '搜索条目不因回切被清写');
       assert.equal(searchData.items[0].username, '郑十', '搜索条目内容保持');
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
+test('BETE-29 AC-1：全量用户名预检查询 —— enabled 才拉、一次取全 12 条、缓存挂 ALL_USERS Key', async () => {
+  await withQueryEnv(async ({ client, wrapper }) => {
+    // 初始 disabled（弹窗未开）→ 不发请求、无数据
+    const view = renderHook((enabled) => useAllUsernamesQuery(enabled), {
+      wrapper,
+      initialProps: false,
+    });
+    try {
+      await waitFor(() => view.result.current?.fetchStatus === 'idle', {
+        message: 'disabled 时应停在 idle（不发请求）',
+      });
+      assert.equal(view.result.current.data, undefined, 'disabled 期间不应有数据');
+      assert.equal(
+        client.getQueryData(userKeys.list(ALL_USERS_PARAMS)),
+        undefined,
+        'disabled 期间不应写缓存',
+      );
+
+      // 启用（弹窗打开）→ 拉全量：跨页用户名（黄澈/徐澜在第 2 页）也必须在集合内
+      view.render(true);
+      await waitFor(() => view.result.current?.data, { message: '全量用户名预检加载' });
+      const { data } = view.result.current;
+      assert.equal(data.total, 12, 'pageSize=10_000 应一次取全 12 条');
+      const names = data.items.map((user) => user.username);
+      for (const name of ['张三', '黄澈', '徐澜']) {
+        assert.ok(names.includes(name), `跨页用户名 ${name} 应在全量集合内`);
+      }
+      assert.deepEqual(
+        client.getQueryData(userKeys.list(ALL_USERS_PARAMS)),
+        data,
+        '缓存应挂 userKeys.list(ALL_USERS_PARAMS)',
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
+test('BETE-29 AC-3：翻页换 Key 过渡期保留上一页数据（keepPreviousData，不闪无数据骨架）', async () => {
+  await withQueryEnv(async ({ wrapper }) => {
+    // 观察数组：在 hookFn 内逐次快照渲染结果，避免对异步 root.render 做同步断言。
+    const observed = [];
+    const view = renderHook(
+      (params) => {
+        const query = useUsersQuery(params);
+        observed.push({
+          isPending: query.isPending,
+          isPlaceholderData: query.isPlaceholderData,
+          data: query.data,
+        });
+        return query;
+      },
+      { wrapper, initialProps: BASE_PARAMS },
+    );
+    try {
+      await waitFor(() => view.result.current?.data, { message: '首页加载' });
+      assert.equal(view.result.current.data.items.length, 10, '首页 10 行');
+      // 首屏就绪后再切页：清空观察，只记录换 Key 过渡期
+      observed.length = 0;
+
+      view.render({ page: 2, pageSize: 10 });
+      await waitFor(() => view.result.current?.data?.items.length === 2, {
+        message: '第 2 页加载（12 条 → 末页 2 行）',
+      });
+
+      assert.ok(
+        observed.some((entry) => entry.isPlaceholderData),
+        '换 Key 过渡期应出现 isPlaceholderData=true（上一页数据顶位）',
+      );
+      assert.ok(
+        !observed.some((entry) => entry.isPending && entry.data === undefined),
+        '过渡期不得出现无数据的 pending（页面骨架触发条件）',
+      );
+      // 过渡期顶位的是旧数据（首页 10 行），而非空数组
+      assert.ok(
+        observed.some((entry) => entry.data !== undefined && entry.data.items.length === 10),
+        '过渡期应以首页数据顶位渲染',
+      );
     } finally {
       view.unmount();
     }

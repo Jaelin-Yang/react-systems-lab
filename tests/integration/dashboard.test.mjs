@@ -41,12 +41,14 @@ const READY_PROPS = {
   trendState: 'ready',
   trendPoints: buildTrendSeed('7d'),
   trendErrorDetail: 'GET /api/dashboard/trend → HTTP 500',
+  overviewError: null,
   activityItems: dashboardActivitiesSeed,
   activityExpanded: false,
   onToggleActivity() {},
   onRefresh() {},
   onRangeChange() {},
   onRetryTrend() {},
+  onRetryOverview() {},
 };
 
 function renderReady(overrides = {}) {
@@ -90,6 +92,51 @@ test('AC-1: 趋势错误态仅替换图表区，含重试与请求路径', () =>
   assert.ok(html.includes('12,538'), '统计卡不应被错误态替换');
   assert.ok(html.includes('张三'), '活动列表不应被错误态替换');
   assert.ok(!html.includes('暂无趋势数据'), '不应同时出现空态');
+});
+
+test('BETE-29 AC-2: stats/activities 失败 → 整体 ErrorState（含重试），PageHeader 保留', () => {
+  const html = renderReady({
+    overviewError: 'GET /api/dashboard/stats → HTTP 500；GET /api/dashboard/activities → HTTP 500',
+    stats: [],
+    activityItems: [],
+  });
+  assert.equal(countH1(html), 1, '错误态也应有唯一 h1');
+  assert.match(html, /role="alert"/, '错误态应有 role="alert"');
+  assert.ok(html.includes('Dashboard 数据加载失败'), '错误标题缺失');
+  assert.ok(html.includes('GET /api/dashboard/stats'), 'stats 错误详情缺失');
+  assert.ok(html.includes('GET /api/dashboard/activities'), 'activities 错误详情缺失');
+  assert.ok(/重\s?试/.test(html), '重试按钮缺失');
+  // 不再静默渲染空态：统计卡/趋势卡/活动卡整体被替换
+  assert.ok(!html.includes('12,538'), '错误态不应渲染统计值');
+  assert.ok(!html.includes('访问趋势'), '错误态不应渲染趋势卡');
+  assert.ok(!html.includes('最近活动'), '错误态不应渲染活动卡');
+  // PageHeader 与刷新入口保留在错误态之外（刷新可作另一条恢复路径）
+  assert.ok(html.includes('刷新数据'), 'PageHeader 刷新入口应保留');
+});
+
+test('BETE-29 AC-2/AC-4: DashboardPage 源码 —— 错误派生与重试接线 + useCallback 稳定依赖', () => {
+  const dir = new URL('../../src/features/dashboard/', import.meta.url);
+  const page = readFileSync(new URL('DashboardPage.tsx', dir), 'utf8');
+
+  // AC-2：stats/activities 错误分支派生 overviewError 并下传 view
+  assert.ok(page.includes('if (statsQuery.isError)'), 'stats 错误分支缺失');
+  assert.ok(page.includes('if (activitiesQuery.isError)'), 'activities 错误分支缺失');
+  assert.ok(page.includes('overviewError='), 'overviewError 应下传 DashboardView');
+  assert.ok(page.includes('onRetryOverview='), 'onRetryOverview 应下传 DashboardView');
+
+  // AC-4：handleRetryTrend 依赖解构出的稳定 refetch，不再挂整个查询对象
+  assert.match(
+    page,
+    /useCallback\(\(\) => \{\s*void refetchTrend\(\);\s*\}, \[refetchTrend\]\)/,
+    'handleRetryTrend 应为 void refetchTrend() 且依赖 [refetchTrend]',
+  );
+  assert.ok(!/\}, \[trendQuery\]\);/.test(page), 'handleRetryTrend 不应再依赖整个 trendQuery 对象');
+
+  const view = readFileSync(new URL('DashboardView.tsx', dir), 'utf8');
+  assert.ok(view.includes('overviewError'), 'DashboardView 应声明 overviewError prop');
+  assert.ok(view.includes('onRetryOverview'), 'DashboardView 应声明 onRetryOverview prop');
+  assert.ok(view.includes('Dashboard 数据加载失败'), 'DashboardView 应渲染 ErrorState 标题');
+  assert.ok(view.includes('ErrorState'), 'DashboardView 应接入 ErrorState 组件');
 });
 
 test('AC-1: 活动空态展示 EmptyState，统计卡仍在', () => {

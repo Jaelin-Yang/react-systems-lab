@@ -5,7 +5,7 @@
  *  - 本文件只做「缓存与失效」编排，不写任何 UI / 页面状态；
  *  - queryFn 一律透传 react-query 下发的 signal（T09 取消衔接：卸载/换 Key 时在途请求中止）。
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { productKeys } from '@/api/queryKeys';
 import {
   createProduct,
@@ -18,11 +18,16 @@ import {
   type ProductUpdateInput,
 } from '@/api/products';
 
-/** 列表查询：搜索/分页/筛选参数整体进 Key（AC-5 不串缓存）。 */
+/**
+ * 列表查询：搜索/分页/筛选参数整体进 Key（AC-5 不串缓存）。
+ * placeholderData: keepPreviousData（BETE-29 AC-3）：翻页/筛选/模式切换换 Key 时
+ * 保留上一结果顶位，过渡期 isPending=false → 不闪全页骨架（L2 §5.3）；首屏仍走骨架。
+ */
 export function useProductsQuery(params: ProductListParams) {
   return useQuery({
     queryKey: productKeys.list(params),
     queryFn: ({ signal }) => getProducts(params, { signal }),
+    placeholderData: keepPreviousData,
   });
 }
 
