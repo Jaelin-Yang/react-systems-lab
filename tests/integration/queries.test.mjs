@@ -187,6 +187,47 @@ test('BETE-29 AC-3：翻页换 Key 过渡期保留上一页数据（keepPrevious
   });
 });
 
+test('BETE-29 QA S2：模式切换（pageSize 10 → 10_000）不顶位占位数据 —— 回退骨架', async () => {
+  await withQueryEnv(async ({ wrapper }) => {
+    const observed = [];
+    const view = renderHook(
+      (params) => {
+        const query = useProductsQuery(params);
+        observed.push({
+          isPending: query.isPending,
+          isPlaceholderData: query.isPlaceholderData,
+          data: query.data,
+        });
+        return query;
+      },
+      { wrapper, initialProps: { page: 1, pageSize: 10 } },
+    );
+    try {
+      await waitFor(() => view.result.current?.data?.items.length === 10, {
+        message: '普通页加载（pageSize=10）',
+      });
+      observed.length = 0;
+
+      // 模式切换：pageSize 10 → 10_000（跨形态换数据，虚拟全量）
+      view.render({ page: 1, pageSize: 10_000 });
+      await waitFor(() => view.result.current?.data?.items.length === 5284, {
+        message: '虚拟全量加载（pageSize=10_000 取 5284 条）',
+      });
+
+      assert.ok(
+        !observed.some((entry) => entry.isPlaceholderData),
+        '跨形态换数据（pageSize 变化）不得顶位 10 行占位数据',
+      );
+      assert.ok(
+        observed.some((entry) => entry.isPending && entry.data === undefined),
+        '过渡应回退无数据 pending（骨架分支）—— 10 行占位会让虚拟列表挂载时 scrollTop 被夹取、全量到位后不恢复',
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
 test('AC-4：增删改 useMutation —— CRUD 往返一致，详情直写 + 列表精准失效重拉', async () => {
   await withQueryEnv(async ({ client, wrapper }) => {
     const view = renderHook(

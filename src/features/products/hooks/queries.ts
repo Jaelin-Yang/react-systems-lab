@@ -5,7 +5,7 @@
  *  - 本文件只做「缓存与失效」编排，不写任何 UI / 页面状态；
  *  - queryFn 一律透传 react-query 下发的 signal（T09 取消衔接：卸载/换 Key 时在途请求中止）。
  */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { productKeys } from '@/api/queryKeys';
 import {
   createProduct,
@@ -20,14 +20,22 @@ import {
 
 /**
  * 列表查询：搜索/分页/筛选参数整体进 Key（AC-5 不串缓存）。
- * placeholderData: keepPreviousData（BETE-29 AC-3）：翻页/筛选/模式切换换 Key 时
- * 保留上一结果顶位，过渡期 isPending=false → 不闪全页骨架（L2 §5.3）；首屏仍走骨架。
+ * placeholderData（BETE-29 AC-3）：同 pageSize 的翻页/筛选换 Key 时保留上一结果顶位，
+ * 过渡期 isPending=false → 不闪全页骨架（L2 §5.3）；首屏仍走骨架。
+ * 跨形态换数据（普通 pageSize=10 ↔ 虚拟 10_000，模式切换）返回 undefined 回退骨架 ——
+ * 10 行占位顶位会让虚拟列表挂载时 scrollTop 被夹取、全量到位后不恢复（QA S2）。
  */
 export function useProductsQuery(params: ProductListParams) {
   return useQuery({
     queryKey: productKeys.list(params),
     queryFn: ({ signal }) => getProducts(params, { signal }),
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData, previousQuery) => {
+      const previousParams = previousQuery?.queryKey[2];
+      if (previousParams === undefined || previousParams.pageSize !== params.pageSize) {
+        return undefined;
+      }
+      return previousData;
+    },
   });
 }
 
