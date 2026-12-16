@@ -6,6 +6,7 @@ import {
   UserOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
+import ErrorState from '@/components/ErrorState/ErrorState';
 import PageHeader from '@/components/PageHeader/PageHeader';
 import StatCard from '@/components/StatCard/StatCard';
 import type { StatusTone } from '@/components/StatusTag/StatusTag';
@@ -46,12 +47,16 @@ interface DashboardViewProps {
   trendPoints: readonly TrendPoint[];
   /** 趋势接口错误详情（真实失败原因）。 */
   trendErrorDetail: string;
+  /** 页面级错误详情（BETE-29 AC-2：stats/activities 失败）；null 表示无错误。 */
+  overviewError: string | null;
   activityItems: readonly ActivityItem[];
   activityExpanded: boolean;
   onToggleActivity: () => void;
   onRefresh: () => void;
   onRangeChange: (range: TrendRange) => void;
   onRetryTrend: () => void;
+  /** 页面级错误重试（BETE-29 AC-2）：stats 与活动一并重拉。 */
+  onRetryOverview: () => void;
 }
 
 /**
@@ -70,12 +75,14 @@ function DashboardView({
   trendState,
   trendPoints,
   trendErrorDetail,
+  overviewError,
   activityItems,
   activityExpanded,
   onToggleActivity,
   onRefresh,
   onRangeChange,
   onRetryTrend,
+  onRetryOverview,
 }: DashboardViewProps) {
   return (
     <>
@@ -94,6 +101,14 @@ function DashboardView({
 
       {status === 'loading' ? (
         <DashboardSkeleton />
+      ) : overviewError !== null ? (
+        // BETE-29 AC-2：stats/activities 失败 → 整体 ErrorState（含重试），
+        // 不再静默渲染空统计卡/空活动列表。PageHeader 与播报保持在错误态之外。
+        <ErrorState
+          title="Dashboard 数据加载失败"
+          detail={overviewError}
+          onRetry={onRetryOverview}
+        />
       ) : (
         <div className={styles.body}>
           <div className={styles.statGrid}>

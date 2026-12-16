@@ -18,11 +18,24 @@ import {
   type ProductUpdateInput,
 } from '@/api/products';
 
-/** 列表查询：搜索/分页/筛选参数整体进 Key（AC-5 不串缓存）。 */
+/**
+ * 列表查询：搜索/分页/筛选参数整体进 Key（AC-5 不串缓存）。
+ * placeholderData（BETE-29 AC-3）：同 pageSize 的翻页/筛选换 Key 时保留上一结果顶位，
+ * 过渡期 isPending=false → 不闪全页骨架（L2 §5.3）；首屏仍走骨架。
+ * 跨形态换数据（普通 pageSize=10 ↔ 虚拟 10_000，模式切换）返回 undefined 回退骨架 ——
+ * 10 行占位顶位会让虚拟列表挂载时 scrollTop 被夹取、全量到位后不恢复（QA S2）。
+ */
 export function useProductsQuery(params: ProductListParams) {
   return useQuery({
     queryKey: productKeys.list(params),
     queryFn: ({ signal }) => getProducts(params, { signal }),
+    placeholderData: (previousData, previousQuery) => {
+      const previousParams = previousQuery?.queryKey[2];
+      if (previousParams === undefined || previousParams.pageSize !== params.pageSize) {
+        return undefined;
+      }
+      return previousData;
+    },
   });
 }
 

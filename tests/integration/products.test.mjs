@@ -90,6 +90,13 @@ test('AC-3: 就绪态唯一 h1 + 7 列表格 + 分页与条数计数', () => {
   assert.ok(!html.includes('新增商品'), '不应有新增商品入口');
 });
 
+test('BETE-29 AC-4: 页头文案去 demo —— 不再出现「演示数据集」', () => {
+  const html = renderView();
+  assert.ok(!html.includes('演示数据集'), '页头不应再有「演示数据集」旧口径');
+  assert.ok(html.includes('浏览与筛选商品数据'), '新页头文案缺失');
+  assert.ok(html.includes('共 5,284 件'), '数据集计数应保留');
+});
+
 test('AC-3: 模式条 — Segmented 双模式 + 当前模式说明', () => {
   const normal = renderView({ mode: 'normal' });
   assert.ok(normal.includes('展示模式'), '模式条标签缺失');
