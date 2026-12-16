@@ -17,6 +17,7 @@
  *  3. Key 工厂按资源分组导出，业务代码禁止散落裸数组字面量。
  */
 import type { ProductListParams } from './products';
+import type { TrendRange } from './dashboard';
 
 export const productKeys = {
   /** 域级前缀（仅作分组，不直接查询/失效）。 */
@@ -27,4 +28,20 @@ export const productKeys = {
   list: (params: ProductListParams) => ['products', 'list', params] as const,
   /** 单条详情。 */
   detail: (id: string) => ['products', 'detail', id] as const,
+};
+
+/**
+ * Dashboard Query Keys（T17 / AC-1）：
+ *  - 刷新数据 = `invalidateQueries({ queryKey: dashboardKeys.all })` 三区齐拉；
+ *  - 7/30 天切换只换 trend Key —— 统计卡与活动列表缓存不动（AC-2「只重拉图表区」）。
+ */
+export const dashboardKeys = {
+  /** 域级前缀：整页刷新的失效边界。 */
+  all: ['dashboard'] as const,
+  /** 统计卡。 */
+  stats: () => ['dashboard', 'stats'] as const,
+  /** 趋势：range 进 Key，不同范围互不串缓存。 */
+  trend: (range: TrendRange) => ['dashboard', 'trend', range] as const,
+  /** 最近活动。 */
+  activities: () => ['dashboard', 'activities'] as const,
 };

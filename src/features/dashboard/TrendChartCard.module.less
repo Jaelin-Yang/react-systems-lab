@@ -57,7 +57,7 @@
 }
 
 /* 图表容器（spec §4.3）：高度固定 320/280/240，宽度自适应；
- * 虚线框标示懒加载占位区，T17 图表库挂载于此，任何状态不塌陷。 */
+ * T17 起承载懒加载的 ECharts 实例（TrendChart 铺满），任何状态不塌陷。 */
 .chartArea {
   display: flex;
   align-items: center;
@@ -68,13 +68,6 @@
   background: var(--gray-50);
   border: 1px dashed var(--border-color);
   border-radius: var(--radius-md);
-}
-
-.placeholder {
-  max-width: 480px;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  text-align: center;
 }
 
 @media (max-width: 1199px) {
