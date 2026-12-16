@@ -18,6 +18,7 @@
  */
 import type { ProductListParams } from './products';
 import type { TrendRange } from './dashboard';
+import type { UserListParams } from './users';
 
 export const productKeys = {
   /** 域级前缀（仅作分组，不直接查询/失效）。 */
@@ -44,4 +45,19 @@ export const dashboardKeys = {
   trend: (range: TrendRange) => ['dashboard', 'trend', range] as const,
   /** 最近活动。 */
   activities: () => ['dashboard', 'activities'] as const,
+};
+
+/**
+ * 用户 Query Keys（T18 / AC-3）：
+ *  - 列表参数（q/role/status/sortOrder/page/pageSize）整体进 Key ——
+ *    不同参数组合 = 不同缓存条目，互不串写；
+ *  - 增删改后一律前缀失效 `userKeys.lists()`（只打列表变体，规则同 productKeys）。
+ */
+export const userKeys = {
+  /** 域级前缀（仅作分组，不直接查询/失效）。 */
+  all: ['users'] as const,
+  /** 所有列表变体：CRUD 后精准失效的边界。 */
+  lists: () => ['users', 'list'] as const,
+  /** 单个参数组合：参数对象整体进 Key。 */
+  list: (params: UserListParams) => ['users', 'list', params] as const,
 };

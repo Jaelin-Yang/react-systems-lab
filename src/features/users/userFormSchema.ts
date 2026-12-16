@@ -8,7 +8,8 @@
  *   UserFormValues —— schema 与类型同源，一致性由 tsc 保证。
  */
 import { z } from 'zod';
-import { ROLE_OPTIONS, type UserRole } from './placeholderData';
+import { ROLE_OPTIONS } from './userLabels';
+import type { UserRole } from '@/api/users';
 
 export interface CreateUserFormSchemaOptions {
   /** 已存在用户名（唯一性校验）。 */

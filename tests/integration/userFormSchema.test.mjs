@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { createUserFormSchema } from '@/features/users/userFormSchema';
-import { ROLE_OPTIONS } from '@/features/users/placeholderData';
+import { ROLE_OPTIONS } from '@/features/users/userLabels';
 
 const VALID = {
   username: '新用户',

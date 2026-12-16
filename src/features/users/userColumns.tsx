@@ -4,8 +4,8 @@ import type { TableProps } from 'antd';
 import { DownOutlined } from '@ant-design/icons';
 import StatusTag from '@/components/StatusTag/StatusTag';
 import type { StatusTone } from '@/components/StatusTag/statusTone';
-import type { DemoUser, UserStatus } from './placeholderData';
-import { ROLE_LABELS, STATUS_LABELS } from './placeholderData';
+import type { User, UserStatus } from '@/api/users';
+import { ROLE_LABELS, STATUS_LABELS } from './userLabels';
 import styles from './userColumns.module.less';
 
 /** 创建时间排序方向（受控，antd sortOrder）。 */
@@ -17,9 +17,9 @@ export function userStatusTone(status: UserStatus): StatusTone {
 }
 
 interface UserColumnActions {
-  onDetail: (user: DemoUser) => void;
-  onEdit: (user: DemoUser) => void;
-  onDelete: (user: DemoUser) => void;
+  onDetail: (user: User) => void;
+  onEdit: (user: User) => void;
+  onDelete: (user: User) => void;
 }
 
 interface BuildUserColumnsOptions {
@@ -30,7 +30,7 @@ interface BuildUserColumnsOptions {
   actions: UserColumnActions;
 }
 
-type UserColumn = NonNullable<TableProps<DemoUser>['columns']>[number];
+type UserColumn = NonNullable<TableProps<User>['columns']>[number];
 
 /**
  * 用户表格列（纯函数，便于单测桌面/移动两套列策略）。
@@ -45,7 +45,7 @@ export function buildUserColumns({
     key: 'username',
     title: '用户名',
     width: 200,
-    render: (_value: unknown, user: DemoUser): ReactNode => (
+    render: (_value: unknown, user: User): ReactNode => (
       <span className={styles.usernameCell}>
         <Avatar size={28} style={{ backgroundColor: 'var(--blue-600)' }}>
           {user.username.slice(0, 1).toUpperCase()}
@@ -59,7 +59,7 @@ export function buildUserColumns({
     key: 'status',
     title: '状态',
     width: 100,
-    render: (_value: unknown, user: DemoUser): ReactNode => (
+    render: (_value: unknown, user: User): ReactNode => (
       <StatusTag tone={userStatusTone(user.status)}>{STATUS_LABELS[user.status]}</StatusTag>
     ),
   };
@@ -69,7 +69,7 @@ export function buildUserColumns({
     title: '操作',
     width: isMobile ? 150 : 190,
     fixed: isMobile ? undefined : 'right',
-    render: (_value: unknown, user: DemoUser): ReactNode =>
+    render: (_value: unknown, user: User): ReactNode =>
       isMobile ? (
         <span className={styles.actionRow}>
           <Button type="text" size="small" onClick={() => actions.onDetail(user)}>
@@ -118,22 +118,22 @@ export function buildUserColumns({
       key: 'email',
       title: '邮箱',
       width: 230,
-      render: (_value: unknown, user: DemoUser): ReactNode => user.email,
+      render: (_value: unknown, user: User): ReactNode => user.email,
     },
     {
       key: 'role',
       title: '角色',
       width: 90,
-      render: (_value: unknown, user: DemoUser): ReactNode => ROLE_LABELS[user.role],
+      render: (_value: unknown, user: User): ReactNode => ROLE_LABELS[user.role],
     },
     statusColumn,
     {
       key: 'createdAt',
       title: '创建时间',
       width: 170,
-      sorter: (a: DemoUser, b: DemoUser) => a.createdAt.localeCompare(b.createdAt),
+      sorter: (a: User, b: User) => a.createdAt.localeCompare(b.createdAt),
       sortOrder,
-      render: (_value: unknown, user: DemoUser): ReactNode => (
+      render: (_value: unknown, user: User): ReactNode => (
         <span className={styles.time}>{user.createdAt}</span>
       ),
     },

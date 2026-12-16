@@ -3,21 +3,23 @@
  *  - AC-2：列表信息层级、筛选/分页/表单/删除交互、窄屏列策略、表单错误定位；
  *  - 状态分支：首屏骨架 / 列表错误 / 筛选空态 / 无数据空态；
  *  - 弹窗：必填标记、编辑回填、提交中禁用、失败保留输入（role=alert）；
- *  - AC-6：页面级演示数据明确标记，features/users 不 import mock 文件。
+ *  - AC-6（T18）：placeholderData 已删除、页面走 Query hooks、features 零 import mock。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { createElement } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from '../helpers/render.mjs';
+import { createQueryClient } from '@/api/queryClient';
 import UsersPage from '@/features/users/UsersPage';
 import UsersView from '@/features/users/UsersView';
 import UserFormModal from '@/features/users/UserFormModal';
 import DetailDrawer from '@/components/DetailDrawer/DetailDrawer';
 import ConfirmDialog from '@/components/ConfirmDialog/ConfirmDialog';
 import { buildUserColumns } from '@/features/users/userColumns';
-import { DEMO_USERS } from '@/features/users/placeholderData';
+import { usersSeed } from '@/mocks/data/users';
 
 function countH1(html) {
   return (html.match(/<h1[\s>]/g) ?? []).length;
@@ -40,7 +42,7 @@ const READY_PROPS = {
   onSearch: noop,
   onReset: noop,
   total: 12,
-  users: DEMO_USERS.slice(0, 10),
+  users: usersSeed.slice(0, 10),
   page: 1,
   pageSize: 10,
   sortOrder: null,
@@ -99,12 +101,22 @@ test('AC-2: 列表接口失败 → 错误态（人话 + 技术细节 + 重试）
 });
 
 test('AC-10: UsersPage SSR 首屏 = 表格骨架（role=status + 唯一 h1）', () => {
-  const html = renderToString(createElement(UsersPage));
-  assert.equal(countH1(html), 1, '应有且仅有一个 h1');
-  assert.match(html, /role="status"/, '骨架应有 role="status"');
-  assert.ok(html.includes('用户列表加载中'), '骨架播报缺失');
-  assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
-  assert.match(html, /ant-btn-primary/, '新增用户应为主按钮');
+  // T18 接线：useQuery 依赖 QueryClient context；SSR 不跑 effect → 挂起即骨架。
+  // finally clear()：缓存条目默认 gcTime=5min 定时器会挂住 node --test 进程
+  //（与 dashboard.test.mjs AC-1 同惯例）。
+  const client = createQueryClient();
+  try {
+    const html = renderToString(
+      createElement(QueryClientProvider, { client }, createElement(UsersPage)),
+    );
+    assert.equal(countH1(html), 1, '应有且仅有一个 h1');
+    assert.match(html, /role="status"/, '骨架应有 role="status"');
+    assert.ok(html.includes('用户列表加载中'), '骨架播报缺失');
+    assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
+    assert.match(html, /ant-btn-primary/, '新增用户应为主按钮');
+  } finally {
+    client.clear();
+  }
 });
 
 test('AC-2: 新增表单弹窗 — 字段齐备 + 必填标记 + 提交按钮', () => {
@@ -133,7 +145,7 @@ test('AC-2: 编辑回填 + 提交失败错误留在弹窗内（role=alert，保�
   const html = renderToString(
     createElement(UserFormModal, {
       open: true,
-      user: DEMO_USERS[0],
+      user: usersSeed[0],
       existingUsernames: ['张三', '李四'],
       submitting: false,
       error: '保存失败：服务端校验未通过（演示），请调整后重试。',
@@ -165,7 +177,7 @@ test('AC-2: 提交中确认按钮 loading，关闭入口禁用', () => {
 });
 
 test('AC-2: 详情抽屉 — 字段成对展示 + 状态标签 + 编辑/关闭', () => {
-  const user = DEMO_USERS[0];
+  const user = usersSeed[0];
   const html = renderToString(
     createElement(DetailDrawer, {
       open: true,
@@ -221,7 +233,7 @@ test('AC-2: 列策略 — 桌面 6 列（详情/编辑/删除直出）vs 移动 
     '移动应保留 用户名/状态/操作 3 列',
   );
 
-  const user = DEMO_USERS[0];
+  const user = usersSeed[0];
   const desktopHtml = renderToString(
     desktop.find((column) => column.key === 'actions').render(null, user, 0),
   );
@@ -242,8 +254,10 @@ test('AC-2: 列策略 — 桌面 6 列（详情/编辑/删除直出）vs 移动 
   assert.ok(!mobileHtml.includes('编辑'), '移动不应直出编辑（收进下拉）');
 });
 
-test('AC-6: 页面级演示数据明确标记，features/users 不 import mock 文件', () => {
+test('AC-6（T18）: placeholderData 已删除，页面走 Query hooks，features/users 零 import mock', () => {
   const dir = new URL('../../src/features/users/', import.meta.url);
+  // 页面级演示数据已整体迁入 Mock 层（只经 MSW HTTP 暴露），文件本身删除。
+  assert.ok(!existsSync(new URL('placeholderData.ts', dir)), '页面级演示数据文件应已删除（T18）');
   const files = [
     'UsersPage.tsx',
     'UsersView.tsx',
@@ -251,7 +265,8 @@ test('AC-6: 页面级演示数据明确标记，features/users 不 import mock �
     'UserFormModal.tsx',
     'userFormSchema.ts',
     'userColumns.tsx',
-    'placeholderData.ts',
+    'userLabels.ts',
+    'hooks/queries.ts',
   ];
   for (const file of files) {
     const source = readFileSync(new URL(file, dir), 'utf8');
@@ -260,9 +275,14 @@ test('AC-6: 页面级演示数据明确标记，features/users 不 import mock �
       assert.ok(!/mock/i.test(statement), `${file} 不应 import mock：${statement}`);
     }
   }
-  const data = readFileSync(new URL('placeholderData.ts', dir), 'utf8');
-  assert.match(data, /页面级演示数据/, '演示数据文件缺少页面级标记');
-  assert.match(data, /非接口返回/, '演示数据文件缺少「非接口返回」标记');
+  // 列表与增删改全部走 Query hooks；演示定时器（首拉/保存/删除模拟）不再存在。
+  const page = readFileSync(new URL('UsersPage.tsx', dir), 'utf8');
+  for (const hook of ['useUsersQuery', 'useCreateUser', 'useUpdateUser', 'useDeleteUser']) {
+    assert.ok(page.includes(hook), `UsersPage 应使用 ${hook}`);
+  }
+  assert.ok(!page.includes('placeholderData'), 'UsersPage 不应再引用 placeholderData');
+  assert.ok(!page.includes('INITIAL_LOAD_MS'), '首拉演示定时器应已移除（Query 挂起即骨架）');
+  assert.ok(!page.includes('MUTATION_MS'), '保存/删除模拟定时器应已移除（真实 mutation）');
 });
 
 test('AC-2: 窄屏骨架降列（源码级 less）— 移动隐藏次要表头', () => {
