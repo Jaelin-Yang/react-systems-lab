@@ -3,6 +3,6 @@
 ```text
 state: done
 branch: feat/business-pages
-done: T20 系统设置 RHF+Zod 表单 + 偏好链路核验 —— settingsPrefsSchema 单一来源 + 单 useForm 即时生效 + 侧栏联动浏览器断言；check.sh 全绿 235/235
-next: 无（T17–T20 全部完成，待 QA 验收）
+done: T17–T20 业务页面接线 + QA 打回两处 S2 已修 —— ① 防抖 effect keyword 等值守卫（users/products 首载 300ms 分页竞态）② mswReady 首拉门闩（等 MSW SW 接管再发 /api，防旁路真实网络）；check.sh 全绿 238/238
+next: 无（待 QA 复验打回线程）
 ```

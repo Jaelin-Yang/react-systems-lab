@@ -55,13 +55,17 @@ function UsersPage() {
   const [confirm, setConfirm] = useState<ConfirmState>(CLOSED_CONFIRM);
 
   // 防抖生效时同步回第 1 页（setPage 在 setTimeout 回调内，非 effect 同步 setState）。
+  // 等值守卫（BETE-28 QA Bug①）：挂载/StrictMode 重挂载的首跑 keyword 未变化，
+  // 不得重置页码 —— 否则首载 300ms 窗口内的分页点击会被遗留定时器踩回第 1 页。
   useEffect(() => {
     const timer = setTimeout(() => {
-      setKeyword(keywordInput);
-      setPage(1);
+      if (keyword !== keywordInput) {
+        setKeyword(keywordInput);
+        setPage(1);
+      }
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [keywordInput]);
+  }, [keywordInput, keyword]);
 
   // 列表参数整体进 Query Key：任一参数变化 = 新缓存条目，互不串写（AC-3）。
   const listParams = useMemo<UserListParams>(

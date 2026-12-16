@@ -368,3 +368,21 @@ test('AC-3: 模式切换保留筛选条件（源码级）', () => {
     '模式切换不应重置筛选/分页',
   );
 });
+
+test('BETE-28 QA Bug① 同型：防抖 effect 等值守卫 — keyword 未变化的首跑不重置页码（源码级）', () => {
+  // UsersPage 同一缺陷类的修复一并落到 ProductsPage（同一首载 300ms 竞态窗口）：
+  // 定时器内 keyword 等值守卫，挂载/重挂载首跑 no-op；行为复跑走 products-browser.test.mjs。
+  const page = readSource('ProductsPage.tsx');
+  assert.ok(page.includes('if (keyword !== keywordInput)'), '防抖定时器内应有 keyword 等值守卫');
+  assert.match(
+    page,
+    /if \(keyword !== keywordInput\) \{\s*setKeyword\(keywordInput\);\s*setPage\(1\);\s*\}/,
+    'setKeyword + setPage(1) 应整体包在守卫内（keyword 未变化 → no-op）',
+  );
+  assert.match(
+    page,
+    /\}, \[keywordInput, keyword\]\);/,
+    'effect 依赖数组应含 keywordInput 与 keyword',
+  );
+  assert.ok(page.includes('}, SEARCH_DEBOUNCE_MS);'), '防抖定时器本体不应被移除');
+});

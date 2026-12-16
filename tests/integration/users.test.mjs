@@ -285,6 +285,29 @@ test('AC-6（T18）: placeholderData 已删除，页面走 Query hooks，feature
   assert.ok(!page.includes('MUTATION_MS'), '保存/删除模拟定时器应已移除（真实 mutation）');
 });
 
+test('BETE-28 QA Bug①：防抖 effect 等值守卫 — keyword 未变化的首跑不重置页码（源码级）', () => {
+  // QA 插桩 trace：mount → StrictMode remount 调度 ≈300ms 后的遗留定时器，
+  // 在首载窗口内的 page:changed 2 之后 fire → setPage(1) 踩回第 1 页（偶现）。
+  // 修复 = 定时器内 keyword 等值守卫（首跑/重挂载 no-op）；行为复跑走
+  // users-browser.test.mjs（分页点击 / 防抖搜索 / 角色筛选回第 1 页）。
+  const page = readFileSync(
+    new URL('../../src/features/users/UsersPage.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.ok(page.includes('if (keyword !== keywordInput)'), '防抖定时器内应有 keyword 等值守卫');
+  assert.match(
+    page,
+    /if \(keyword !== keywordInput\) \{\s*setKeyword\(keywordInput\);\s*setPage\(1\);\s*\}/,
+    'setKeyword + setPage(1) 应整体包在守卫内（keyword 未变化 → no-op）',
+  );
+  assert.match(
+    page,
+    /\}, \[keywordInput, keyword\]\);/,
+    'effect 依赖数组应含 keywordInput 与 keyword',
+  );
+  assert.ok(page.includes('}, SEARCH_DEBOUNCE_MS);'), '防抖定时器本体不应被移除');
+});
+
 test('AC-2: 窄屏骨架降列（源码级 less）— 移动隐藏次要表头', () => {
   // 筛选满宽、骨架 3 列可见、弹窗窄屏宽度的行为实测走 users-browser.test.mjs；
   // 这里只保留浏览器难以稳定捕捉的 less 静态断言（隐藏规则本身）。
