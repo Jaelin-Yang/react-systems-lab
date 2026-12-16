@@ -5,16 +5,17 @@
 
 ## 环境
 
-| 项       | 值                                                            |
-| -------- | ------------------------------------------------------------- |
-| 系统     | macOS 26.7.4（Darwin 25.6.0），x86_64                         |
-| Node     | v26.13.1                                                      |
-| npm      | 12.2.3                                                        |
-| 构建工具 | vite 8.4.2（rolldown 打包器），`npm run build` → `dist/`      |
-| 分支     | `feat/perf-phase5`（基线 main @ `a079977`，测试基线 248/248） |
-| 数据     | MSW 确定性 Mock（BETE-28，5,000+ 行），无真实网络             |
+| 项       | 值                                                                                 |
+| -------- | ---------------------------------------------------------------------------------- |
+| 系统     | macOS 26.7.4（Darwin 25.6.0），x86_64                                              |
+| Node     | v26.13.1                                                                           |
+| npm      | 12.2.3                                                                             |
+| 构建工具 | vite 8.4.2（rolldown 打包器），`npm run build` → `dist/`                           |
+| 浏览器   | Google Chrome 159.0.8154.107（headless + CDP，`QA_CHROME_PATH` 可覆盖；行为锚用）  |
+| 分支     | `feat/perf-phase5`（基线 main @ `a079977`，测试基线 248/248；本批终态 258/258）    |
+| 数据     | MSW 确定性 Mock（BETE-28，5,000+ 行；虚拟列表测量用同源种子 5,284 行），无真实网络 |
 
-后续阶段补充：终版汇总（T25）。T24 工具输出已提交 `docs/performance/rollup-visualizer.html`。T22/T23 渲染测量均为 node:test 无浏览器环境（dev 构建采样，dev/prod 差异见 T22 节），三态行为锚由 headless Chrome 浏览器组覆盖。
+T24 工具输出已提交 `docs/performance/rollup-visualizer.html`。T22/T23 渲染测量均为 node:test 无浏览器环境（dev 构建采样，dev/prod 差异见 T22 节），三态行为锚由 headless Chrome 浏览器组覆盖。
 
 ## T21 — 首屏 chunk 与路由级分包（2026-12-16）
 
@@ -317,6 +318,43 @@ bash scripts/check.sh        # lint/typecheck/test/build/prettier/!important 全
 - 体积为磁盘文件 raw / gzip（level 9 本地计算），非网络传输测量；visualizer `renderedLength` 为 minify 前口径。
 - 同输入构建确定性可复现；无线上环境，不声称线上收益（L1）。
 
-## 待续
+## T25 — 终版汇总（2026-12-17）
 
-- **T25**：补齐环境（浏览器/设备）、测量步骤、波动与限制、未解决问题，形成终版对照。
+### 一句话结论
+
+T21–T25 全部完成：**构建配置零调整**（T21/T24 记录即结、候选调整逐项记收益/代价后不做）；渲染侧按成对实测落地两处 memo 优化（T22 统计卡/活动卡、T23 虚拟列表）；`useDeferredValue` 架构判定不适用。报告、工具输出、断言测试齐备可复现；终态 `check.sh` 全绿 **258/258**（基线 248 + T22 5 例 + T23 3 例 + 其余批次增量）。
+
+### 复现入口（总表）
+
+| 目的                     | 命令                                                                                                                                                                             | 产出 / 对应章节                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 全门禁                   | `bash scripts/check.sh`                                                                                                                                                          | lint / typecheck / test / build / prettier / no-!important |
+| chunk 体积表             | `npm run build && node scripts/chunk-report.mjs`                                                                                                                                 | 首屏 + 全量 assets 表（T21 / T24）                         |
+| 构建分析                 | `ANALYZE=1 npm run build`                                                                                                                                                        | `docs/performance/rollup-visualizer.html`（T24，已提交）   |
+| 渲染计数 + Profiler      | `node --experimental-test-module-mocks --import ./tests/helpers/register.mjs --test tests/integration/renderOptimization.test.mjs tests/integration/filterOptimization.test.mjs` | render/行数计数 + actualDuration 诊断输出（T22 / T23）     |
+| 行为锚（三态/防抖/分包） | `npm test`（含 headless Chrome CDP 组）                                                                                                                                          | 258/258，锚点清单见 T23 节                                 |
+
+### 前后对照总表（本批次全部优化决策）
+
+| 阶段 | 对象                             | before（实测）                     | after（实测）        | 决策                         |
+| ---- | -------------------------------- | ---------------------------------- | -------------------- | ---------------------------- |
+| T21  | 首屏/路由级分包                  | main @ `a079977` = after（零改动） | 同                   | 记录即结                     |
+| T22  | memo(StatCard)                   | 24 render（4 卡 × 6 次父更新）     | 4 render             | **做**                       |
+| T22  | memo(RecentActivityCard)         | 6 render（内联 onToggle 击穿 6）   | 1 render（稳定引用） | **做**                       |
+| T22  | memo(DashboardView)              | 真实状态迁移 0 bailout             | —                    | 不做                         |
+| T23  | memo(VirtualProductList)         | 11 行/键击（5 键 55 行）           | 0 行（bailout）      | **做**                       |
+| T23  | `useDeferredValue(keywordInput)` | 架构上无目标值（服务端过滤）       | —                    | 不适用                       |
+| T24  | `manualChunks` 等 4 项候选       | —                                  | —                    | 均不做（见 T24 收益/代价表） |
+
+### 波动与限制（汇总口径）
+
+- **耗时数据**（T22/T23 `actualDuration`）：React dev 构建、node:test 无浏览器环境、单机单次采样——只作方向性参考，**不作普遍结论**；render 次数与行数计数为确定性断言，任何模式复现相同。
+- **体积数据**：磁盘 raw / gzip（level 9 本地计算），非网络传输测量；同输入构建确定性可复现；visualizer `renderedLength` 为 minify 前口径，不与磁盘 raw 比绝对值。
+- **浏览器组**：本机 Chrome 159 单实例 headless + CDP，几何/样式断言为该版本计算样式；无跨浏览器矩阵。
+- **环境边界**：无线上环境、无真实网络（MSW）——不声称线上收益（L1），不把演示项目包装成真实线上经验。
+
+### 未解决问题
+
+1. **entry 780.91 kB（gzip 251.71 kB）**：构成已查明（antd 生态 / react-dom / react-router / axios，Shell 必需），拆 vendor 的长缓存收益需要线上缓存命中数据才能评估 → 候选保留，按裁定 1 待有数据再动（T24）。
+2. **生产口径耗时测量未执行**：本批只有 dev 采样与确定性计数；生产路径 = `npm run build && vite preview` + React DevTools Profiler 录制（或 Playground「重复渲染」实验），留作后续手工补充。
+3. **README 本地运行说明与测试基线数字核对** → 已移交独立单 BETE-32（裁定 5），本批不处理。
