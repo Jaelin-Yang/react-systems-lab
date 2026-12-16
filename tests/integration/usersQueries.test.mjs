@@ -4,10 +4,13 @@
  *    Query Key：不同参数 = 不同缓存条目，互不串写；
  *  - 增删改 useMutation → 前缀失效 userKeys.lists()：非激活的其它参数条目
  *    也被标记失效（前缀语义，非精确 Key），下次挂载重拉；
- *  - fail 前缀保存 → MSW 400 信封 → ApiError.message 透传（表单 role=alert 直接可用）。
+ *  - fail 前缀保存 → MSW 400 信封 → ApiError.message 透传（表单 role=alert 直接可用）；
+ *  - BETE-30 AC-2：全量预检显式 staleTime —— 短时间二次开弹窗不重拉全量，
+ *    CRUD 前缀失效仍强制重拉（新鲜度不靠 staleTime）。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { URL } from 'node:url';
 import { createElement } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
@@ -15,6 +18,7 @@ import { getUsers } from '@/api/users';
 import { renderHook, waitFor } from '../helpers/renderHook.mjs';
 import {
   ALL_USERS_PARAMS,
+  ALL_USERNAMES_STALE_TIME,
   useAllUsernamesQuery,
   useCreateUser,
   useDeleteUser,
@@ -34,7 +38,7 @@ async function withQueryEnv(fn) {
   const client = createQueryClient({ defaultOptions: { queries: { retryDelay: () => 0 } } });
   const wrapper = ({ children }) => createElement(QueryClientProvider, { client }, children);
   try {
-    await fn({ client, wrapper });
+    await fn({ client, wrapper, server });
   } finally {
     client.clear();
     server.close();
@@ -133,6 +137,68 @@ test('BETE-29 AC-1：全量用户名预检查询 —— enabled 才拉、一次�
       );
     } finally {
       view.unmount();
+    }
+  });
+});
+
+test('BETE-30 AC-2：全量预检显式 staleTime —— 短时间二次打开不重拉全量，CRUD 失效仍强制重拉', async () => {
+  await withQueryEnv(async ({ client, wrapper, server }) => {
+    // 只数 pageSize=10_000 的全量预检请求（本用例里唯一会打它的就是该 hook）
+    const counts = { full: 0 };
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).searchParams.get('pageSize') === '10000') counts.full += 1;
+    });
+
+    const view = renderHook((enabled) => useAllUsernamesQuery(enabled), {
+      wrapper,
+      initialProps: false,
+    });
+    const createView = renderHook(() => useCreateUser(), { wrapper });
+    try {
+      // 首次打开弹窗 → 拉一次全量
+      view.render(true);
+      await waitFor(() => view.result.current?.data, { message: '首次开弹窗拉全量' });
+      assert.equal(counts.full, 1, '首次打开应请求一次全量');
+
+      // 显式缓存策略落在该查询上（query.options 反映挂载 observer 的合并配置）
+      const fullKey = userKeys.list(ALL_USERS_PARAMS);
+      const fullQuery = client.getQueryCache().find({ queryKey: fullKey });
+      assert.equal(
+        fullQuery?.options.staleTime,
+        ALL_USERNAMES_STALE_TIME,
+        '预检查询应显式声明 staleTime（而非吃全局默认）',
+      );
+      const firstUpdatedAt = client.getQueryState(fullKey)?.dataUpdatedAt;
+
+      // 关弹窗（enabled=false 提交一帧）→ 短时间再开：staleTime 窗口内命中缓存
+      view.render(false);
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 20));
+      view.render(true);
+      await waitFor(() => view.result.current?.data, { message: '二次打开命中缓存' });
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 100)); // 留出误重拉的触发窗口
+      assert.equal(counts.full, 1, '窗口内二次打开不应重复拉全量');
+      assert.equal(
+        client.getQueryState(fullKey)?.dataUpdatedAt,
+        firstUpdatedAt,
+        '缓存条目不应被重拉刷新',
+      );
+
+      // CRUD 前缀失效 → 已挂载的预检查询立即重拉（staleTime 不吃掉失效语义，
+      // 跨页重名预检的新鲜度仍由 mutations 保证）
+      createView.result.current.mutate({
+        username: 'bete30_cache',
+        email: 'bete30_cache@example.com',
+        role: 'viewer',
+        status: 'active',
+        note: '',
+      });
+      await waitFor(() => counts.full === 2, { message: 'mutation 前缀失效应强制重拉全量' });
+      await waitFor(() => view.result.current?.data?.total === 13, {
+        message: '重拉后应含新建行',
+      });
+    } finally {
+      view.unmount();
+      createView.unmount();
     }
   });
 });

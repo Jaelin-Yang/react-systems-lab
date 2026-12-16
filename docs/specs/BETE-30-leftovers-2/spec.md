@@ -24,9 +24,15 @@
 
 ## 验收标准（AC）
 
-- [ ] AC-1 补 DashboardPage 行为测试：stats 或 activities query 失败 → 渲染 `ErrorState`（role=alert）、点重试触发两查询 refetch；删除或保留源码断言由实施者定，但行为测试必须存在且断言 UI 行为。
-- [ ] AC-2 全量用户名预检查询有显式缓存策略（staleTime/gcTime 或等价手段），断言「弹窗二次打开短时间内不重复拉全量」或等价测试；性能口径写回本 spec 注释。
-- [ ] AC-3 `bash scripts/check.sh` 全绿，既有测试只增不破（以合入后 main 基线 **246** 为准）。
+- [x] AC-1 补 DashboardPage 行为测试：stats 或 activities query 失败 → 渲染 `ErrorState`（role=alert）、点重试触发两查询 refetch；删除或保留源码断言由实施者定，但行为测试必须存在且断言 UI 行为。
+- [x] AC-2 全量用户名预检查询有显式缓存策略（staleTime/gcTime 或等价手段），断言「弹窗二次打开短时间内不重复拉全量」或等价测试；性能口径写回本 spec 注释。
+- [x] AC-3 `bash scripts/check.sh` 全绿，既有测试只增不破（以合入后 main 基线 **246** 为准）。
+
+## 实现口径回写（AC-1 / AC-2 落地细则）
+
+- **AC-1 行为测试**：落在 `tests/integration/dashboardQueries.test.mjs`（该文件本就是「真实 effect + 真实 MSW HTTP」的数据链集成）。createRoot 真实挂载 `DashboardPage` + MSW 注入 stats/activities 500 → 轮询断言 `role=alert` 且标题为「Dashboard 数据加载失败」→ 直接调用重试按钮的 `onClick`（shim 下事件委托不挂监听，走 `__reactProps$` 真实接线）→ `request:start` 计数断言两查询各重拉一次。`dashboard.test.mjs:117` 的源码断言**保留**：它还覆盖行为测试够不到的 AC-4（useCallback 稳定依赖）静态面。
+- **AC-2 性能口径**：`useAllUsernamesQuery` 显式 `staleTime = ALL_USERNAMES_STALE_TIME`（5 分钟，随代码注释落于 `src/features/users/hooks/queries.ts`）。口径：全量 `pageSize=10_000` payload 大、预检只消费 `username` 集合；集合仅由本页 CRUD 变动，而 mutations 前缀失效 `userKeys.lists()` **不受 staleTime 影响**（失效后首次打开仍强制重拉），故窗口可放长到 5 分钟 —— 校验往返、关错再开等短间隔重复开弹窗命中缓存不重复拉全量；超窗（或被 gcTime 回收）按陈旧重拉一次，兜底外部变动。与全局 `QUERY_STALE_TIME`（30s 通用列表策略）分立，按「重查询」单独立策。测试：`usersQueries.test.mjs`「BETE-30 AC-2」（断言二次打开请求数不增 + `query.options.staleTime` 显式值 + CRUD 失效后仍强制重拉）。
+- **未新增 API 端点**（字段裁剪 / 专用 usernames 端点）：默认零依赖方案，无需触发「先留一行结论再动」的端点裁定流程。
 
 ## 裁定（Rulings，评论区结论回写此处）
 
