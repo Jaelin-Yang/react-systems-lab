@@ -2,8 +2,8 @@
  * 商品域 service（T10）：类型 + 请求函数，统一走 client.ts 单一入口。
  *  - 页面/组件不直接发请求，也不 import Mock —— 数据一律经 HTTP（MSW 或真实后端）；
  *  - 本层不写 UI 逻辑、不碰缓存 —— 缓存编排在 features/products/hooks/queries.ts。
- *  - 枚举值与 features/products/placeholderData.ts 页面演示数据一致
- *    （T17–T20 接线后演示数据整体替换，以本文件为接口契约）。
+ *  - 枚举值与 features/products/productLabels.ts 展示层文案一一对应；
+ *    行数据由 MSW Mock 层确定性生成（mocks/data/products.ts），以本文件为接口契约。
  */
 import { del, get, post, put } from './client';
 import type { ApiRequestConfig } from './types';

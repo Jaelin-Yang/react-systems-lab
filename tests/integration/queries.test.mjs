@@ -43,7 +43,9 @@ async function withQueryEnv(fn) {
   }
 }
 
-const LIST_PARAMS = { page: 1, pageSize: 50 };
+// 裁定 3（T19）：虚拟模式以 page=1 + 大 pageSize 一次拉全量（≥ 5,284）——
+// 本常量与虚拟模式同契约；否则新增行落在页尾（插入序），CRUD 断言取不到。
+const LIST_PARAMS = { page: 1, pageSize: 10_000 };
 
 test('AC-4：列表与详情 useQuery —— 数据落地、缓存条目与 Key 一致、空 id 不发请求', async () => {
   await withQueryEnv(async ({ client, wrapper }) => {
@@ -57,8 +59,12 @@ test('AC-4：列表与详情 useQuery —— 数据落地、缓存条目与 Key 
     try {
       // 首屏：列表加载；详情 id 为空 → enabled 守卫不发请求
       await waitFor(() => view.result.current?.list.data, { message: '列表首屏加载' });
-      assert.equal(view.result.current.list.data.total, 24);
-      assert.equal(view.result.current.list.data.items.length, 24, 'pageSize=50 一次取全');
+      assert.equal(view.result.current.list.data.total, 5284);
+      assert.equal(
+        view.result.current.list.data.items.length,
+        5284,
+        'pageSize=10000 一次取全（与虚拟模式全量拉取同契约）',
+      );
       assert.equal(
         view.result.current.detail.fetchStatus,
         'idle',
@@ -146,7 +152,7 @@ test('AC-4：增删改 useMutation —— CRUD 往返一致，详情直写 + 列
       { wrapper },
     );
     try {
-      await waitFor(() => view.result.current?.list.data?.total === 24, { message: '列表首屏' });
+      await waitFor(() => view.result.current?.list.data?.total === 5284, { message: '列表首屏' });
 
       // 新增：详情缓存即时写入（服务端返回值）+ 列表失效重拉后入列
       view.result.current.create.mutate({
@@ -168,7 +174,7 @@ test('AC-4：增删改 useMutation —— CRUD 往返一致，详情直写 + 列
       await waitFor(() => view.result.current.list.data.items.some((p) => p.id === created.id), {
         message: '列表失效重拉后包含新品',
       });
-      assert.equal(view.result.current.list.data.total, 25, '重拉后总数 +1');
+      assert.equal(view.result.current.list.data.total, 5285, '重拉后总数 +1');
 
       // 更新：详情 = 服务端真值；列表行反映改名
       view.result.current.update.mutate({ id: 'p_001', patch: { name: '无线耳机 A01-T10' } });
@@ -193,7 +199,7 @@ test('AC-4：增删改 useMutation —— CRUD 往返一致，详情直写 + 列
       await waitFor(() => !view.result.current.list.data.items.some((p) => p.id === created.id), {
         message: '列表重拉移除已删项',
       });
-      assert.equal(view.result.current.list.data.total, 24, '删除后总数恢复');
+      assert.equal(view.result.current.list.data.total, 5284, '删除后总数恢复');
       assert.equal(
         client.getQueryData(productKeys.detail(created.id)),
         undefined,

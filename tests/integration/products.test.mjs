@@ -3,14 +3,16 @@
  *  - AC-3：列表图文对齐、模式切换、虚拟列表对比区（窗口化 + 高度策略）、窄屏列策略；
  *  - 状态分支：首屏骨架 / 列表错误 / 筛选空态 / 无数据空态；
  *  - 图片规则：懒加载 + 失败占位固定尺寸（行高不变）；
- *  - AC-6：页面级演示数据明确标记，features/products 不 import mock 文件。
+ *  - AC-6（T19）：placeholderData 已删除、页面走 Query hooks、features 零 import mock。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { createElement } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from '../helpers/render.mjs';
+import { createQueryClient } from '@/api/queryClient';
 import ProductsPage from '@/features/products/ProductsPage';
 import ProductsView from '@/features/products/ProductsView';
 import ProductsSkeleton from '@/features/products/ProductsSkeleton';
@@ -18,7 +20,11 @@ import VirtualProductList from '@/features/products/VirtualProductList';
 import DetailDrawer from '@/components/DetailDrawer/DetailDrawer';
 import ProductThumb from '@/features/products/ProductThumb';
 import { buildProductColumns } from '@/features/products/productColumns';
-import { DEMO_PRODUCTS, productImageSrc } from '@/features/products/placeholderData';
+import { productImageSrc } from '@/features/products/productLabels';
+// 测试可 import Mock 种子作断言锚点（features 仍禁止；AC-9 只约束 src/features）。
+import { createProductSeed } from '@/mocks/data/products';
+
+const SEED = createProductSeed();
 
 const SRC = new URL('../../src/features/products/', import.meta.url);
 
@@ -49,7 +55,7 @@ const READY_PROPS = {
   onSearch: noop,
   onReset: noop,
   total: 5284,
-  products: DEMO_PRODUCTS.slice(0, 10),
+  products: SEED.slice(0, 10),
   page: 1,
   pageSize: 10,
   onPageChange: noop,
@@ -74,7 +80,7 @@ test('AC-3: 就绪态唯一 h1 + 7 列表格 + 分页与条数计数', () => {
     assert.ok(html.includes(label), `列头 ${label} 缺失`);
   }
   assert.ok(html.includes('无线耳机 A01'), '首行商品缺失');
-  assert.ok(html.includes('¥19.00'), '价格列缺失（tabular）');
+  assert.ok(html.includes('¥199.00'), '价格列缺失（tabular，锚点 p_001 = 199 元）');
   assert.ok(html.includes('在售'), '状态列缺失（文字必现）');
   assert.ok(html.includes('共 5284 条'), '条数计数缺失');
   assert.match(html, /ant-pagination/, '分页缺失');
@@ -92,7 +98,7 @@ test('AC-3: 模式条 — Segmented 双模式 + 当前模式说明', () => {
   assert.match(normal, /aria-label="展示模式"/, 'Segmented 缺少 aria-label');
   assert.match(normal, /ant-pagination/, '普通模式应有分页');
 
-  const virtual = renderView({ mode: 'virtual', products: DEMO_PRODUCTS });
+  const virtual = renderView({ mode: 'virtual', products: SEED });
   assert.ok(virtual.includes('当前：虚拟（滚动流畅）'), '虚拟模式说明缺失');
   assert.ok(!virtual.includes('ant-pagination'), '虚拟模式不应有分页');
   assert.match(virtual, /aria-rowcount="5285"/, '虚拟列表 aria-rowcount 缺失');
@@ -105,7 +111,7 @@ test('AC-3: 模式条 — Segmented 双模式 + 当前模式说明', () => {
 test('AC-3: 虚拟列表 — 窗口化渲染 + 滚动高度占位（防塌陷）', () => {
   const html = renderToString(
     createElement(VirtualProductList, {
-      products: DEMO_PRODUCTS,
+      products: SEED,
       isMobile: false,
       onDetail: noop,
     }),
@@ -121,7 +127,7 @@ test('AC-3: 虚拟列表 — 窗口化渲染 + 滚动高度占位（防塌陷）
 test('AC-3: 移动端虚拟列表 — 4 列策略（图文合并，隐藏分类/库存）', () => {
   const html = renderToString(
     createElement(VirtualProductList, {
-      products: DEMO_PRODUCTS.slice(0, 50),
+      products: SEED.slice(0, 50),
       isMobile: true,
       onDetail: noop,
     }),
@@ -138,12 +144,13 @@ test('AC-3: 虚拟列表网格同源（渲染级）+ 行高常量', () => {
   // 断言取自渲染结果而非源码字符串；高度策略/吸顶由 products-browser 浏览器实测覆盖。
   const html = renderToString(
     createElement(VirtualProductList, {
-      products: DEMO_PRODUCTS,
+      products: SEED,
       isMobile: false,
       onDetail: noop,
     }),
   );
-  const templates = html.match(/style="[^"]*grid-template-columns:[^"]*"/g) ?? [];
+  // 只比较 grid-template-columns 片段（行样式另有 translateY 定位，不参与比较）。
+  const templates = html.match(/grid-template-columns:[^;"]+/g) ?? [];
   assert.ok(
     templates.length >= 2,
     `表头与数据行都应内联 grid-template-columns，实际 ${templates.length} 处`,
@@ -170,13 +177,15 @@ test('AC-3: 图片规则 — 懒加载 + 失败占位固定尺寸', () => {
 
   const html = renderView();
   assert.match(html, /loading="lazy"/, '渲染结果应带懒加载属性');
+  // 坏图行走 /demo-products/ 不存在路径（由 id 序号确定性派生，非行字段）。
   assert.ok(
-    DEMO_PRODUCTS.some((product) => product.imageBroken),
-    '演示数据应含故意坏图行',
+    SEED.some((product) => productImageSrc(product).startsWith('/demo-products/')),
+    '种子应含故意坏图行',
   );
-  assert.ok(readSource('placeholderData.ts').includes('/demo-products/'), '坏图路径缺失');
+  assert.ok(readSource('productLabels.ts').includes('/demo-products/'), '坏图路径缺失');
   // 坏图行与正常行共用同尺寸组件 → 行高不变。
-  const broken = DEMO_PRODUCTS.find((product) => product.imageBroken);
+  const broken = SEED.find((product) => productImageSrc(product).startsWith('/demo-products/'));
+  assert.ok(broken, '应能找到坏图行');
   assert.ok(productImageSrc(broken).startsWith('/demo-products/'), '坏图应走不存在路径');
 });
 
@@ -194,7 +203,7 @@ test('AC-3: 窄屏列策略 — 桌面 7 列 vs 移动 4 列（图文合并）',
     '移动应保留 商品名称（图文合并）/价格/状态/操作 4 列',
   );
 
-  const product = DEMO_PRODUCTS[0];
+  const product = SEED[0];
   const desktopHtml = renderToString(
     desktop.find((column) => column.key === 'actions').render(null, product, 0),
   );
@@ -225,7 +234,7 @@ test('AC-3: 窄屏列策略 — 桌面 7 列 vs 移动 4 列（图文合并）',
 });
 
 test('AC-3: 详情抽屉 — 商品字段成对 + 160 大图 + 只读', () => {
-  const product = DEMO_PRODUCTS[0];
+  const product = SEED[0];
   const html = renderToString(
     createElement(DetailDrawer, {
       open: true,
@@ -250,7 +259,7 @@ test('AC-3: 详情抽屉 — 商品字段成对 + 160 大图 + 只读', () => {
       onClose: noop,
     }),
   );
-  for (const text of ['商品图', '商品名称', 'SKU-00001', '数码', '¥19.00', '在售', '描述']) {
+  for (const text of ['商品图', '商品名称', 'SKU-1001', '数码', '¥199.00', '在售', '描述']) {
     assert.ok(html.includes(text), `抽屉字段 ${text} 缺失`);
   }
   assert.ok(html.includes('关 闭') || html.includes('关闭'), '关闭按钮缺失');
@@ -287,7 +296,9 @@ test('AC-3: 空态与错误态', () => {
   assert.ok(retryBlock?.includes('ant-btn-primary'), '重试应为主按钮（ant-btn-primary）');
 });
 
-test('AC-6: 页面级演示数据明确标记，features/products 不 import mock 文件', () => {
+test('AC-6（T19）: placeholderData 已删除，页面走 Query hooks，features 零 import mock', () => {
+  // T19 接线：页面级演示数据整体迁入 Mock 层（只经 MSW HTTP 暴露），文件删除。
+  assert.ok(!existsSync(new URL('placeholderData.ts', SRC)), '页面级演示数据文件应已删除（T19）');
   const files = [
     'ProductsPage.tsx',
     'ProductsView.tsx',
@@ -295,7 +306,8 @@ test('AC-6: 页面级演示数据明确标记，features/products 不 import moc
     'VirtualProductList.tsx',
     'ProductThumb.tsx',
     'productColumns.tsx',
-    'placeholderData.ts',
+    'productLabels.ts',
+    'hooks/queries.ts',
   ];
   for (const file of files) {
     const source = readSource(file);
@@ -304,19 +316,31 @@ test('AC-6: 页面级演示数据明确标记，features/products 不 import moc
       assert.ok(!/mock/i.test(statement), `${file} 不应 import mock：${statement}`);
     }
   }
-  const data = readSource('placeholderData.ts');
-  assert.match(data, /页面级演示数据/, '演示数据文件缺少页面级标记');
-  assert.match(data, /非接口返回/, '演示数据文件缺少「非接口返回」标记');
+  // 列表走 Query hooks；演示定时器与页面级数组引用不再存在。
+  const page = readSource('ProductsPage.tsx');
+  assert.ok(page.includes('useProductsQuery'), 'ProductsPage 应使用 useProductsQuery');
+  assert.ok(!page.includes('placeholderData'), 'ProductsPage 不应再引用 placeholderData');
+  assert.ok(!page.includes('INITIAL_LOAD_MS'), '首拉演示定时器应已移除（Query 挂起即骨架）');
+  assert.ok(!page.includes('DEMO_PRODUCTS'), '页面不应再引用页面级演示数据数组');
 });
 
 test('AC-10 / 首屏骨架: ProductsPage SSR（唯一 h1 + role=status + 播报）', () => {
-  const html = renderToString(createElement(ProductsPage));
-  assert.equal(countH1(html), 1, '应有且仅有一个 h1');
-  assert.match(html, /role="status"/, '加载态应有 role="status"');
-  assert.ok(html.includes('商品列表加载中'), '骨架播报缺失');
-  assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
-  for (const label of ['图片', '商品名称', '分类', '价格', '库存', '状态', '操作']) {
-    assert.ok(html.includes(label), `桌面骨架表头 ${label} 缺失`);
+  // T19 接线：useQuery 依赖 QueryClient context；SSR 不跑 effect → 挂起即骨架。
+  // finally clear()：gcTime=5min 定时器会挂住 node --test 进程（同 users.test AC-10）。
+  const client = createQueryClient();
+  try {
+    const html = renderToString(
+      createElement(QueryClientProvider, { client }, createElement(ProductsPage)),
+    );
+    assert.equal(countH1(html), 1, '应有且仅有一个 h1');
+    assert.match(html, /role="status"/, '加载态应有 role="status"');
+    assert.ok(html.includes('商品列表加载中'), '骨架播报缺失');
+    assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
+    for (const label of ['图片', '商品名称', '分类', '价格', '库存', '状态', '操作']) {
+      assert.ok(html.includes(label), `桌面骨架表头 ${label} 缺失`);
+    }
+  } finally {
+    client.clear();
   }
 });
 

@@ -3,6 +3,6 @@
 ```text
 state: in_progress
 branch: feat/business-pages
-done: T17 Dashboard 接线 — service/Query（range 进 Key）+ ECharts 趋势图按需懒加载（独立 chunk）+ 局部 ErrorBoundary；placeholderData 删除；check.sh 全绿 224/224
-next: T18 用户 CRUD 接线（service/Query + 列表切换）→ T19 商品 5000+ 虚拟列表 → T20 设置 RHF+Zod
+done: T19 商品接线与大数据虚拟列表 — 5,284 确定性 Mock + @tanstack/react-virtual 迁移 + perf-measurement 成文；check.sh 全绿 232/232
+next: T20 设置 RHF+Zod 即时生效表单（settingsPrefsSchema + 单 useForm，无提交按钮）
 ```

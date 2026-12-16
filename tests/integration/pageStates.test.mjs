@@ -41,13 +41,20 @@ test('UsersPage：唯一 h1 + 首屏骨架（role=status + 播报）', () => {
 });
 
 test('ProductsPage：唯一 h1 + 首屏骨架（role=status + 播报）', () => {
-  // UI-06 落地后，占位错误态由真实列表流程取代：SSR 首屏为列表骨架，
-  // 就绪/空态/错误分支由 tests/integration/products.test.mjs 覆盖。
-  const html = renderToString(createElement(ProductsPage));
-  assert.equal(countH1(html), 1, '应有且仅有一个 h1');
-  assert.match(html, /role="status"/, '加载态应有 role="status"');
-  assert.ok(html.includes('商品列表加载中'), '骨架播报缺失');
-  assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
+  // T19 接线：useQuery 依赖 QueryClient context，SSR 需 Provider；
+  // Query 挂起即骨架。finally clear()：gcTime 定时器挂住 node --test（同上）。
+  const client = createQueryClient();
+  try {
+    const html = renderToString(
+      createElement(QueryClientProvider, { client }, createElement(ProductsPage)),
+    );
+    assert.equal(countH1(html), 1, '应有且仅有一个 h1');
+    assert.match(html, /role="status"/, '加载态应有 role="status"');
+    assert.ok(html.includes('商品列表加载中'), '骨架播报缺失');
+    assert.match(html, /ant-skeleton/, '应渲染 antd Skeleton');
+  } finally {
+    client.clear();
+  }
 });
 
 test('PlaygroundPage：唯一 h1 + 实验 Tabs + 空结果占位', () => {

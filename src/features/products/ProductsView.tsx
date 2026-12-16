@@ -8,15 +8,16 @@ import { QUERY_MOBILE, useMediaQuery } from '@/hooks/useMediaQuery';
 import ProductsSkeleton from './ProductsSkeleton';
 import VirtualProductList from './VirtualProductList';
 import { buildProductColumns } from './productColumns';
-import { CATEGORY_OPTIONS, DEMO_PRODUCTS, STATUS_OPTIONS } from './placeholderData';
-import type { DemoProduct, DisplayMode, ProductCategory, ProductStatus } from './placeholderData';
+import { CATEGORY_OPTIONS, STATUS_OPTIONS } from './productLabels';
+import type { DisplayMode } from './productLabels';
+import type { Product, ProductCategory, ProductStatus } from '@/api/products';
 import styles from './ProductsView.module.less';
 
 interface ProductsViewProps {
   status: 'loading' | 'ready';
   /** 列表/模式变更播报（aria-live="polite"，spec §6）。 */
   announcement: string;
-  /** 列表接口失败（演示开关，替换为请求错误态）。 */
+  /** 列表接口失败（Query 错误态 → ErrorState，含重试）。 */
   listError: string | null;
   keyword: string;
   onKeywordChange: (value: string) => void;
@@ -29,7 +30,7 @@ interface ProductsViewProps {
   /** 当前筛选命中总数（工具条「共 N 条」/ 分页 total）。 */
   total: number;
   /** 普通模式为当前页数据；虚拟模式为筛选后全量（单列表视图）。 */
-  products: DemoProduct[];
+  products: Product[];
   page: number;
   pageSize: number;
   onPageChange: (page: number, pageSize: number) => void;
@@ -39,7 +40,7 @@ interface ProductsViewProps {
   /** 是否带筛选条件（决定空态文案：无匹配 vs 暂无商品）。 */
   hasFilters: boolean;
   onClearFilters: () => void;
-  onDetail: (product: DemoProduct) => void;
+  onDetail: (product: Product) => void;
   onRetryList: () => void;
 }
 
@@ -92,7 +93,7 @@ function ProductsView({
     <>
       <PageHeader
         title="商品管理"
-        description={`浏览与筛选演示数据集（共 ${DEMO_PRODUCTS.length.toLocaleString('en-US')} 件）`}
+        description={`浏览与筛选演示数据集（共 ${total.toLocaleString('en-US')} 件）`}
       />
       <p className={styles.srOnly} aria-live="polite">
         {announcement}
@@ -156,7 +157,7 @@ function ProductsView({
             <VirtualProductList products={products} isMobile={isMobile} onDetail={onDetail} />
           )
         ) : (
-          <Table<DemoProduct>
+          <Table<Product>
             rowKey="id"
             columns={columns}
             dataSource={products}
