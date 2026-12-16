@@ -36,15 +36,30 @@ export function useUsersQuery(params: UserListParams) {
 export const ALL_USERS_PARAMS: UserListParams = { page: 1, pageSize: 10_000 };
 
 /**
+ * 全量预检显式缓存窗口（BETE-30 AC-2）：5 分钟。
+ *
+ * 性能口径：pageSize=10_000 的全量列表 payload 大（用户量大时每次弹窗打开
+ * 都拉一遍开销明显），而预检只消费 username 集合。用户名集合仅由本页增删改
+ * 变动，而 mutations 已前缀失效 userKeys.lists()（含本条目）—— 失效语义不受
+ * staleTime 影响，改动后首次打开仍会强制重拉。因此窗口可以放长到 5 分钟：
+ * 校验往返、关错再开等短间隔重复开弹窗直接命中缓存，不再重复拉全量；
+ * 超出窗口（或缓存被 gcTime 回收）后按陈旧数据重拉一次，兜底外部变动。
+ * 与全局 QUERY_STALE_TIME（30s，列表/详情通用）不同，此处按「重查询」单独立策。
+ */
+export const ALL_USERNAMES_STALE_TIME = 5 * 60_000;
+
+/**
  * 全量用户名预检查询（BETE-29 AC-1）：弹窗打开时拉一次全量列表，
  * 让跨页重名在字段级预检即可命中（当前页 users 只含本页，跨页失效）。
  * 仅 modal 打开时 enabled；增删改前缀失效 userKeys.lists() 同样覆盖本条目。
+ * 显式 staleTime 见 ALL_USERNAMES_STALE_TIME（BETE-30 AC-2）。
  */
 export function useAllUsernamesQuery(enabled: boolean) {
   return useQuery({
     queryKey: userKeys.list(ALL_USERS_PARAMS),
     queryFn: ({ signal }) => getUsers(ALL_USERS_PARAMS, { signal }),
     enabled,
+    staleTime: ALL_USERNAMES_STALE_TIME,
   });
 }
 

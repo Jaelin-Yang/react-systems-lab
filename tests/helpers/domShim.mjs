@@ -134,3 +134,22 @@ if (typeof globalThis.getComputedStyle !== 'function') {
 if (typeof globalThis.HTMLIFrameElement !== 'function') {
   globalThis.HTMLIFrameElement = class HTMLIFrameElement {};
 }
+
+// antd Wave 的 useEffect 读 `window.Node.ELEMENT_NODE` 判断容器节点类型。
+// node 没有 Node 全局 → undefined 上取属性直接 TypeError（挂载即崩）。
+// 常量值与 DOM 规范一致，配合 makeElement 的 nodeType 使用。
+if (typeof globalThis.Node !== 'function') {
+  globalThis.Node = class Node {
+    static ELEMENT_NODE = 1;
+    static TEXT_NODE = 3;
+    static COMMENT_NODE = 8;
+    static DOCUMENT_NODE = 9;
+  };
+}
+
+// React reportGlobalError 会 window.dispatchEvent(ErrorEvent) 再决定是否
+// console.error 真实错误；node 下缺该函数会在「错误发生时」抛 TypeError，
+// 把根因掩盖掉。返回 true = 事件未被取消 → React 继续打印真实错误。
+if (typeof globalThis.dispatchEvent !== 'function') {
+  globalThis.dispatchEvent = () => true;
+}
