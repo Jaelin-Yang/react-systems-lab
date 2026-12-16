@@ -14,7 +14,7 @@
 | 分支     | `feat/perf-phase5`（基线 main @ `a079977`，测试基线 248/248） |
 | 数据     | MSW 确定性 Mock（BETE-28，5,000+ 行），无真实网络             |
 
-后续阶段补充：`rollup-plugin-visualizer` 输出（T24）与终版汇总（T25）。T22/T23 渲染测量均为 node:test 无浏览器环境（dev 构建采样，dev/prod 差异见 T22 节），三态行为锚由 headless Chrome 浏览器组覆盖。
+后续阶段补充：终版汇总（T25）。T24 工具输出已提交 `docs/performance/rollup-visualizer.html`。T22/T23 渲染测量均为 node:test 无浏览器环境（dev 构建采样，dev/prod 差异见 T22 节），三态行为锚由 headless Chrome 浏览器组覆盖。
 
 ## T21 — 首屏 chunk 与路由级分包（2026-12-16）
 
@@ -191,7 +191,132 @@ node --experimental-test-module-mocks --import ./tests/helpers/register.mjs \
 | -------------------------------- | ---------------------------------- | ---------------------------- |
 | `useDeferredValue(keywordInput)` | 架构上无目标值（服务端过滤，见上） | **不适用（已测无收益前提）** |
 
+## T24 — 构建分析接入与 chunk 审查（2026-12-17）
+
+### 复现步骤
+
+```bash
+ANALYZE=1 npm run build      # 产出 docs/performance/rollup-visualizer.html（工具输出，已提交）
+npm run build                # 默认构建：分析插件不激活，产物与接入前一致
+node scripts/chunk-report.mjs  # 零依赖 chunk 体积表（裁定 2 口径）→ 下表
+bash scripts/check.sh        # lint/typecheck/test/build/prettier/!important 全绿
+```
+
+### 工具接入（裁定 2 白名单）
+
+- `rollup-plugin-visualizer@7.3.0`：白名单唯一允许新增的工具依赖（devDependency，按需安装）。
+- `vite.config.ts` 以 `ANALYZE=1` 门控注册插件——默认 `npm run build` / `check.sh` 零副作用；输出 treemap + gzip 的自包含 HTML（1.6 MB）到 `docs/performance/rollup-visualizer.html`，已提交；`.prettierignore` 排除该生成物。未引入 sourcemap 解析等其他工具。
+- 体积表由零依赖 `scripts/chunk-report.mjs` 产出（`dist/assets` 磁盘字节），与工具输出同时提交，缺一不可（AC-4）。
+
+### chunk 体积表（2026-12-17 构建，T23 后产物）
+
+首屏（`dist/index.html` 静态引用）：
+
+| 资产                                             |           raw |       gzip |
+| ------------------------------------------------ | ------------: | ---------: |
+| `index-4xny3QSO.js`（entry：Shell + 共享运行时） |     780.91 kB |  251.71 kB |
+| `index-CLGlhX1Q.css`                             |       9.03 kB |    2.44 kB |
+| `rolldown-runtime-BLXQ4ufn.js`（modulepreload）  |       0.76 kB |    0.44 kB |
+| **首屏合计**                                     | **790.70 kB** | ≈ 254.6 kB |
+
+全量 assets（44 个，按 raw 降序；✅ = 首屏引用）：
+
+| 文件                                         |       raw |      gzip | 首屏 |
+| -------------------------------------------- | --------: | --------: | :--: |
+| `index-4xny3QSO.js`                          | 780.91 kB | 251.71 kB |  ✅  |
+| `components-vsOLxzei.js`                     | 253.09 kB |  80.15 kB |      |
+| `charts-DP30YoKT.js`                         | 252.93 kB |  81.77 kB |      |
+| `parseGeoJson-YRUvuDxf.js`                   | 239.06 kB |  81.74 kB |      |
+| `table-BXslY_eO.js`                          | 201.59 kB |  62.66 kB |      |
+| `graphic-CvA89Evh.js`                        | 145.82 kB |  48.40 kB |      |
+| `customGraphicKeyframeAnimation-Br6L4Bfy.js` | 140.98 kB |  47.88 kB |      |
+| `schemas-B5tIdGmY.js`                        | 128.84 kB |  39.10 kB |      |
+| `card-E2llTWa_.js`                           |  98.31 kB |  32.55 kB |      |
+| `PlaygroundPage-W6B6O8oJ.js`                 |  65.65 kB |  23.02 kB |      |
+| `ProductsPage-Cs1YT69c.js`                   |  52.34 kB |  16.58 kB |      |
+| `tag-C1ZsbUp-.js`                            |  43.42 kB |  13.54 kB |      |
+| `UsersPage-BrLAmvpY.js`                      |  38.83 kB |  14.67 kB |      |
+| `renderers-C8RoBbVE.js`                      |  32.89 kB |  12.64 kB |      |
+| `App-CHbEDOAv.js`                            |  32.42 kB |  12.18 kB |      |
+| `message-DMCdHBh8.js`                        |  25.35 kB |   9.13 kB |      |
+| `style-DAzWmGkM.js`                          |  15.46 kB |   3.65 kB |      |
+| `DashboardPage-BuxN_TF0.js`                  |  12.65 kB |   4.87 kB |      |
+| `EmptyState-BHELkuIh.js`                     |  11.77 kB |   4.56 kB |      |
+| `segmented-DuZ42H-O.js`                      |   9.37 kB |   3.58 kB |      |
+| `index-CLGlhX1Q.css`                         |   9.03 kB |   2.44 kB |  ✅  |
+| `FilterToolbar-Htl1H_zc.js`                  |   8.86 kB |   3.23 kB |      |
+| `SettingsPage-DSRsRoER.js`                   |   7.05 kB |   2.38 kB |      |
+| `PlaygroundPage-BKqMRuV-.css`                |   6.79 kB |   1.63 kB |      |
+| `DashboardPage-xMnw3WF3.css`                 |   5.32 kB |   1.17 kB |      |
+| `core-CKSSC_YH.js`                           |   4.68 kB |   2.17 kB |      |
+| `App-DfYYWtAX.css`                           |   4.42 kB |   1.11 kB |      |
+| `SettingsPage-CQbUC6Io.css`                  |   3.60 kB |   1.00 kB |      |
+| `ProductsPage-BAB-aG5A.css`                  |   3.31 kB |   0.96 kB |      |
+| `createSeriesData-BlbOXqeT.js`               |   3.13 kB |   1.26 kB |      |
+| `TrendChart-DjYASsOG.js`                     |   2.74 kB |   1.44 kB |      |
+| `UsersPage-CvjsYDLI.css`                     |   1.64 kB |   0.59 kB |      |
+| `rolldown-runtime-BLXQ4ufn.js`               |   0.76 kB |   0.44 kB |  ✅  |
+| `PageHeader-5N5jX5Kx.css`                    |   0.73 kB |   0.36 kB |      |
+| `FilterToolbar-CbKgFSX1.css`                 |   0.72 kB |   0.31 kB |      |
+| `PageHeader-Bba_zufq.js`                     |   0.61 kB |   0.29 kB |      |
+| `statusTone-4zw8uyqC.js`                     |   0.54 kB |   0.16 kB |      |
+| `EmptyState-CwmYIZto.css`                    |   0.47 kB |   0.26 kB |      |
+| `NotFoundPage-CHuZYI6u.js`                   |   0.45 kB |   0.34 kB |      |
+| `StatusTag-BzqWzOgI.js`                      |   0.35 kB |   0.25 kB |      |
+| `NotFoundPage-CL_YipBW.css`                  |   0.33 kB |   0.21 kB |      |
+| `schemas-paLp1dwU.css`                       |   0.21 kB |   0.15 kB |      |
+| `StatusTag-ClyHkdUQ.css`                     |   0.18 kB |   0.16 kB |      |
+| `TrendChart-DSgoJ-Gf.css`                    |   0.06 kB |   0.07 kB |      |
+
+> 44 个 asset 合计 **2,647.66 kB raw**，首屏 3 个引用 **790.70 kB**（`chunk-report: 44 个 asset，合计 2647.66 kB；首屏 3 个引用，合计 790.70 kB`）。T23 memo 改动后哈希已轮换，T21 节的旧哈希表以当时构建为准。
+
+### entry 构成（visualizer renderedLength 口径，合计 1,726.5 kB）
+
+| 包 / 生态                                                             | renderedLength |
+| --------------------------------------------------------------------- | -------------: |
+| react-dom                                                             |       524.1 kB |
+| antd（含 @rc-component/\* 227.2 + @ant-design/\* 91.9 + stylis 16.0） |       667.3 kB |
+| react-router                                                          |       211.7 kB |
+| axios                                                                 |       120.3 kB |
+| @tanstack/query-core                                                  |        56.4 kB |
+| react + jsx-runtime + scheduler                                       |         ~20 kB |
+
+- 口径注：`renderedLength` 为 tree-shake 后、minify 前的模块代码长，与磁盘 raw（minify 后 780.91 kB）不可比绝对值，用于构成占比。
+- 结论：entry = Shell（Sidebar/Header/ConfigProvider）运行必需的共享运行时，antd/react/router/query/axios 全为首屏真实依赖；页面代码与 echarts 均不在其中（T21 断言回归全绿）。
+
+### 重复依赖检查（lockfile 全量扫描，含嵌套 node_modules）
+
+- 共 **13 个包存在多版本**：仅 `@babel/runtime`（7.29.17 顶层 vs 8.1.5 嵌套于 `@rc-component/*`）为运行时可达；visualizer 实证 **dist 中只有顶层一份**（无任何 `*/node_modules/@babel/runtime` 路径进产物）→ 产物零重复。
+- 其余 12 个（eslint-visitor-keys / ignore / semver / balanced-match / brace-expansion / emoji-regex / string-width / debug / minimatch / hookified / iconv-lite / needle）全部属 dev 工具链（eslint 系、npm CLI 系、`less → probe-image-size`、msw）→ 不进 bundle。
+- 结论：**无重复依赖进产物，不处理**（记录即结）。
+
+### polyfill 检查
+
+- 无 `core-js` / `babel-polyfill` / `@vitejs/plugin-legacy` / browserslist 配置；`headers-polyfill` 仅为 MSW（测试时）传递依赖。
+- `build.target: 'es2020'`（Vite 默认口径）只做语法降级、不注入 polyfill；`index.html` 仅一个 module script。
+- 结论：**无不必要 polyfill**；不加 legacy 链路（双产物 + 首屏负担，且无目标浏览器数据支撑）。
+
+### 重依赖加载策略复核
+
+- **echarts 未回退**：`TrendChartCard` 挂载时 `import('./TrendChart')` → `TrendChart` 内 `import('echarts/core|charts|components|renderers')`；产物独立 chunk（`charts` 252.93 kB、`graphic` 145.82 kB 等）不进首屏，`tests/app/code-splitting.test.mjs` T21 AC-1② 断言本阶段回归全绿。
+- **ProductThumb 口径确认**：`loading="lazy"` + `decoding="async"`，失败切换为同尺寸占位（行内 40 / Drawer 160，失败不改行高）——与 spec §4.3 已验收行为一致，零改动。
+
+### 每项候选调整：收益 / 代价（AC-4）
+
+| 候选调整                            | 潜在收益                                    | 代价                                                                     | 结论                           |
+| ----------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------ |
+| `manualChunks` 拆 antd/react vendor | 长缓存命中（第三方升级不破业务 chunk 缓存） | 首屏字节不变（Shell 仍需全部下载）；配置与调试复杂度；无线上缓存命中数据 | **不做**（裁定 1：无测量支撑） |
+| echarts 预加载 / 再拆               | 首屏无变化（已懒加载，进 Dashboard 才拉）   | 复杂度 + 可能提前拉取                                                    | **不做**                       |
+| `@babel/runtime` 去重               | 产物已零重复                                | —                                                                        | 无需处置                       |
+| legacy polyfill 链                  | 无目标浏览器证据                            | 双产物 + 首屏负担                                                        | **不做**                       |
+
+**本阶段构建配置零调整**（唯一改动是分析工具接入本身，默认构建产物不变）。
+
+### 波动与限制
+
+- 体积为磁盘文件 raw / gzip（level 9 本地计算），非网络传输测量；visualizer `renderedLength` 为 minify 前口径。
+- 同输入构建确定性可复现；无线上环境，不声称线上收益（L1）。
+
 ## 待续
 
-- **T24**：`rollup-plugin-visualizer` 输出 + chunk 审查 + 重复依赖/polyfill 结论。
 - **T25**：补齐环境（浏览器/设备）、测量步骤、波动与限制、未解决问题，形成终版对照。
