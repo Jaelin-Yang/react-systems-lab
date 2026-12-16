@@ -25,15 +25,18 @@
 
 ## 验收标准（AC）
 
-- [ ] AC-1 跨页重名校验恢复：新增/编辑提交前做跨页 username 唯一性校验，或 modal 错误中明确提示「该用户名已存在」；有测试断言。
-- [ ] AC-2 Dashboard stats/activities 查询失败展示 `ErrorState`（含重试），不再静默渲染空态；有测试断言。
-- [ ] AC-3 翻页/筛选切换不闪全页骨架（`keepPreviousData` 或 300ms 延迟上骨架），符合 L2 §5.3；有测试或等价断言。
-- [ ] AC-4 `handleRetryTrend` 依赖修正（改依赖 `trendQuery.refetch` 或去掉 `useCallback`）；`ProductsView` 文案更新为接线后口径（非演示数据）。
-- [ ] AC-5 `bash scripts/check.sh` 全绿，既有测试只增不破（以合入后 main 基线 **238** 为准）。
+- [x] AC-1 跨页重名校验恢复：新增/编辑提交前做跨页 username 唯一性校验，或 modal 错误中明确提示「该用户名已存在」；有测试断言。
+- [x] AC-2 Dashboard stats/activities 查询失败展示 `ErrorState`（含重试），不再静默渲染空态；有测试断言。
+- [x] AC-3 翻页/筛选切换不闪全页骨架（`keepPreviousData` 或 300ms 延迟上骨架），符合 L2 §5.3；有测试或等价断言。
+- [x] AC-4 `handleRetryTrend` 依赖修正（改依赖 `trendQuery.refetch` 或去掉 `useCallback`）；`ProductsView` 文案更新为接线后口径（非演示数据）。
+- [x] AC-5 `bash scripts/check.sh` 全绿，既有测试只增不破（以合入后 main 基线 **238** 为准）。
 
 ## 裁定（Rulings，评论区结论回写此处）
 
-（本单范围由 tech-lead 开单时即为终稿，无候选裁定；如实施中出现争议在此追加一行结论。）
+- （开单时）本单范围即为终稿，无候选裁定。
+- （终验 2026-12-16）reviewer 遗留清单处置：2 项可跟进 minor（Dashboard 行为测试、全量预检缓存策略）→ BETE-30（backlog）；2 项 nit（pageSize 守卫下 10/20/50 换页闪骨架、`allUsersQuery` 失败静默回退）接受现状不跟进；`scripts/watchdog.sh`（de4c248）确认为预期带入。
+- （终验 2026-12-16）不引入 CHANGELOG：历史用户可见变更由 `PROJECT_PLAN.md` + `docs/specs/*/STATUS.md` 承载；如需引入另行开单。
+- （终验 2026-12-16）本 spec 勾选与 `STATUS.md` 回写并入文档 PR #22（原属 tech-lead 维护，由 tech-lead 提交），不另开 PR。
 
 ## 提交节奏
 
