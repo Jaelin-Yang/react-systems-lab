@@ -1,0 +1,83 @@
+# BETE-34-phase7-ci-deploy-release — Phase 7 CI / 部署 / 文档 / 发布（T30–T33）Spec
+
+> L3 任务级规格。权威顺序：L1 `PROJECT_PLAN.md` §14 > L2 `docs/ui-design-spec.md` > 本文 > 评论区裁定。
+> 本文件与代码同 PR 更新；评论区只放裁定的**一行结论**，细则回写本文。
+
+## 背景
+
+- Phase 6（BETE-33）已全链路合入 main：PR #26，main @ `01cedd5`，测试 **275/275**，`check.sh` ALL PASS（lint / typecheck / test / build / prettier / no-!important）。
+- L1 §14 对本批次的总原则：**「T26–T33 测试、CI、部署和发布 — 保持原任务；补充 UI 组件测试和视觉验收记录」**。
+- 本批取 Phase 7 的 T30–T33（CI / 部署 / 文档 / 发布检查）；T26–T29 已在 BETE-33 完成（裁定 5a 严格分批）。
+- 现状盘点（2026-12-17，开单时实测）：
+  - **T30 未开始**：`.github/workflows/` 不存在；无 `engines` / `packageManager` / `.nvmrc`（本机 node v26.13.1、npm 12.2.3）；`package.json` 的 `prepare = "husky || true"` 已为 CI 兼容收口（BETE-33）；lockfile 在位（`npm ci` 可用）。
+  - **T31 未开始**：无 `base` 配置（vite.config.ts 默认 `/`）、无 `404.html`/SPA fallback、无部署 workflow；**MSW 生产行为是本批最大决策点**——`src/mocks/start.ts` 当前 `if (!import.meta.env?.DEV) return`，生产构建完全不启 Mock，而本项目无真实后端：直接部署则所有数据页空转/报错。
+  - **T32 部分在位**：README 已含项目介绍 / 技术栈 / 本地运行 / 文档链接 / Roadmap / 贡献入口；**缺**：在线 Demo 链接（待 T31）、功能截图或 GIF（全仓无 png 截图资产）、项目结构、架构概览、测试基线已过期（README 写「当前基线 246 项」，实际 275）；L1 建议的 `docs/architecture.md` / `request-layer.md` / `server-state.md` / `testing.md` / `decisions/` 均不存在（已有 request-governance / query-key-convention / feature-boundaries / performance-report 可复用链接）；License 段写「暂未设置」。
+  - **T33 未开始**：无 LICENSE 文件；`npm audit --omit=dev` 0 vulnerabilities（2026-12-17 实测）；`.env.example` 无真实密钥；tracked 文件无 .env/secret；README/Roadmap 版本停在 v0.3.0 已合、v0.4.0（Quality engineering：测试、CI 和部署）未标记。
+  - **顺带核**：`.npmrc`（legacy-peer-deps）归 BETE-32 backlog，本批不动。
+
+## 目标
+
+1. **T30**：GitHub Actions CI——PR 自动执行「安装依赖（lockfile）→ ESLint → TypeScript 检查 → 测试 → 生产构建」，失败步骤可定位，不泄漏 Secrets，Node 与包管理器版本明确。
+2. **T31**：部署在线 Demo（公开 URL），配置子路径 base、SPA 路由 fallback、生产环境 MSW 安全演示口径，验证刷新子路由与静态资源路径。
+3. **T32**：README 补齐 L1 全项（含 Demo 链接、截图/GIF、项目结构、架构概览、Roadmap、License），文档与实际代码一致、无过期命令与虚假说明。
+4. **T33**：开源发布前检查（密钥/个人信息/本地文件、License、依赖漏洞、README/截图/Demo、CI 状态），标记首个稳定里程碑版本。
+
+## 范围
+
+- **T30**：`.github/workflows/ci.yml`（触发：pull_request；步骤按 L1 五步）；Node 版本钉死（`engines` + workflow `node-version` 同源）；包管理器固定 `npm ci`；浏览器套件是否进 CI 见裁定候选 1。
+- **T31**：部署 workflow 与托管平台选择（裁定候选 2）；`vite.config.ts` `base`；SPA fallback（如 `404.html`）；生产 MSW 口径（裁定候选 3）；部署后人工/自动验证刷新子路由与资源路径，结果回写本 spec。
+- **T32**：README 补项与过期内容修正（测试基线 246→275 等）；截图/GIF 采集（可用既有 CDP harness `captureScreenshot`，零新依赖）；L1 建议文档按裁定候选 4 的范围补齐。
+- **T33**：LICENSE（裁定候选 5）；密钥/个人信息扫描清单逐项过；`npm audit`；CI 状态确认；版本标记（裁定候选 6）。
+- 每阶段原子提交 + `bash scripts/check.sh` 全绿 + 覆盖重写 `STATUS.md` + 一行进度评论（阶段内不带接力块，全部完成才交 qa）。
+
+**非范围**：
+
+- T26–T29（已完成）；BETE-32 `.npmrc` 收口（backlog）。
+- 已验收 UI 的视觉与交互改动（L1 §14 硬约束）。
+- 真实后端 / 真实 API 接入；密钥类 Secrets 管理（本项目无密钥）。
+- 除裁定白名单外新增依赖；不改 L1/L2。
+- 既有 275 例测试的重写（只增不破）。
+
+## 验收标准（AC）
+
+- [ ] AC-1 T30：PR 触发 CI 且五步（install/ESLint/tsc/test/build）齐全；失败步骤在 Actions 界面可明确归因；workflow 与文档不出现任何 Secrets；Node 版本与包管理器版本在 workflow 与 `package.json`（或 `.nvmrc`）中明确且一致。
+- [ ] AC-2 T31：公开 URL 可访问；页面刷新与路由跳转正常（含直接访问子路由）；静态资源在子路径下加载正确；生产构建不暴露密钥或开发调试信息；MSW 生产口径按裁定落地并有验证记录。
+- [ ] AC-3 T32：README 含 L1 全项（介绍/目标、在线 Demo、截图或 GIF、技术栈、本地运行、项目结构、架构概览、测试和构建命令、Roadmap、贡献、License）；新用户能按 README 独立启动；文档与代码一致（测试基线等数字实测核对）；无过期命令与未实现功能的虚假说明。
+- [ ] AC-4 T33：密钥/个人信息/本地文件检查清单逐项通过（附记录）；LICENSE 按裁定存在且 README License 段一致；依赖漏洞检查有真实输出；CI 状态绿；版本标记按裁定落地。
+- [ ] AC-5 门禁：`bash scripts/check.sh` 全绿附真实输出；既有 275 项只增不破（基线 main @ `01cedd5`）。
+- [ ] AC-6 新增依赖仅限裁定白名单（默认候选：**零新依赖**，见候选 7）；每项说明收益与代价。
+
+## 裁定（Rulings，评论区结论回写此处）
+
+> 7 个候选问题由编排者开单时列出，待 tech-lead 终裁后回写本节；评论区不再作为权威源。
+
+1. **T30 CI 跑不跑浏览器套件**：a) 完整 `check.sh` 单 job（含 CDP 浏览器套件，ubuntu-latest 自带 Chrome，全量约 3–4 分钟）；b) 拆两 job（快检 lint/tsc/test/build 先行 + 浏览器套件并行）；c) CI 只跑非浏览器测试，浏览器套件仅本地。
+2. **T31 托管平台**：a) GitHub Pages（同仓库零额外账号，Actions 直接部署）；b) Cloudflare Pages；c) Vercel/Netlify。
+3. **T31 生产 MSW 口径**：a) 演示配置启用（`VITE_ENABLE_MSW` 显式 true 时生产也启 Mock——mock 数据随包公开、无密钥，是无后端 demo 的唯一可行口径；改 `start.ts` 早退条件）；b) 维持生产关闭（demo 数据页将全部空转/报错，仅展示静态壳）。
+4. **T32 文档范围**：a) README 硬性全项 + 补 `docs/architecture.md`、`docs/testing.md` 两篇核心，其余以既有文档链接（request-governance / query-key-convention / feature-boundaries / performance-report）；b) L1 建议五篇全补 + `docs/decisions/`。
+5. **T33 License**：a) MIT（个人作品集惯例、改动许可可随时调整——版权归项目所有者）；b) Apache-2.0；c) 其他。
+6. **T33 版本标记**：a) 按 README Roadmap 打 `v0.4.0`（Quality engineering：测试、CI 和部署——与已公开 Roadmap 一致）；b) L1 原文 `v0.1.0`（与 Roadmap 冲突，需同步改 Roadmap）。
+7. **依赖白名单**：a) **零新依赖**（T30–T33 均为配置/文档/流程，Actions 与 Pages 均为平台能力）；b) 白名单候选待提（提报时附收益代价）。
+
+**候选建议（编排者倾向，非终裁）**：1a 或 1b / 2a / 3a / 4a / 5a / 6a / 7a。
+
+## 提交节奏
+
+1. `ci(T30): GitHub Actions 流水线 + Node 版本钉死`
+2. `feat(T31): 部署配置（base/fallback/MSW 演示口径）+ 部署 workflow`
+3. `docs(T32): README 全项补齐与截图 + 架构/测试文档`
+4. `chore(T33): 开源发布检查清单 + LICENSE + 版本标记`
+
+每完成一个提交覆盖重写 `STATUS.md` 并推送一行进度评论（阶段内不带接力块；全部完成交 qa 时才放 `[@qa]` 接力块）。
+
+## 依赖与风险
+
+- 前置：main @ `01cedd5`（PR #26 已合，275/275，check.sh ALL PASS）。
+- 新依赖（白名单**候选**，待裁定）：默认 0。
+- 风险：
+  - **T31 MSW 生产口径是本批最大功能决策**——裁定 3 必须先于 T31 动工，选 b 则 Demo 无数据（与「公开 URL 可访问、页面正常」的验收精神冲突）。
+  - GitHub Pages 子路径（`/react-systems-lab/`）易漏配：`vite base`、绝对路径资源、SPA fallback 三处必须一致验证。
+  - CI 浏览器套件依赖 runner 预装 Chrome 与 headless 可用性——若 1 选 a/b，首跑需实测并记录。
+  - CDP 截图采集依赖本机 Chrome；截图产物入库体积需控制（选小尺寸/关键页）。
+  - 勿并发跑 `check.sh` / `npm test`（同目录并行 flaky 已多次复现）。
+  - `.npmrc`（legacy-peer-deps）归 BETE-32，本批不动；新依赖安装沿用现状。
