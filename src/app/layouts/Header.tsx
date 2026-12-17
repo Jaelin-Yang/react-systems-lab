@@ -41,7 +41,7 @@ function Header({ navOpen, onOpenNav }: HeaderProps) {
       </div>
       <Dropdown menu={{ items: menuItems, onClick: onMenuClick }} trigger={['click']}>
         <button type="button" className={styles.userButton} aria-label="用户菜单">
-          <Avatar size={32} className={styles.avatar}>
+          <Avatar size={32} className={styles.avatar} src="https://avatars.githubusercontent.com/u/95004639?v=4">
             J
           </Avatar>
           <span className={styles.userName}>Jalen</span>
