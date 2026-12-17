@@ -105,9 +105,21 @@
 
 - 结论（2026-12-17 逐文件实核）：7/7 已覆盖，无真实缺口，未新增测试（裁定 2a「只补真实缺口」）；断言均为用户可观察行为（可见文本、aria-live 播报、行移除、表单错误态、重试恢复），不依赖内部实现；不附覆盖率数据报告（裁定 2a）。
 
-### T28：关键流程自动化（按裁定 3b 路线）
+### T28：关键流程自动化（按裁定 3b 路线）（2026-12-17）
 
-见下方 STATUS 与代码：`tests/integration/critical-flows-browser.test.mjs`（L1 关键流程串联）+ `cdp-client.mjs` 失败截图能力。
+- `tests/helpers/cdp-client.mjs` 新增 `captureScreenshot(session, filePath)`：CDP `Page.captureScreenshot` → PNG 落盘（父目录自动创建；`test-results/` 已在 `.gitignore`），零新增依赖。
+- 新增 `tests/integration/critical-flows-browser.test.mjs`（端口 5279；**单 vite dev 实例 + 单浏览器会话**串联全部流程，不叠加串行启动成本）：
+  1. **打开 Dashboard**（`openShellPage` 清 localStorage → 干净环境；h1 + 统计卡「用户数」落地）；
+  2. **搜索用户**（SPA 导航 → 防抖过滤「郑十」→ 共 1 条 → 清空恢复 12 条）；
+  3. **新增用户**（`qa_t28` → 关窗 + 播报「用户列表已更新」+ 共 13 条）；
+  4. **编辑用户**（同对象改邮箱 → 行内回显 `t28_edit@example.com`）；
+  5. **删除用户**（确认框「删除用户 qa_t28？」→ 播报「用户已删除」+ 筛选态共 0 条 + 行移除）；
+  6. **修改系统偏好**（Switch「默认折叠侧栏」→ aria-live「已应用」+ Switch 选中 + 效果预览「侧栏折叠」联动）；
+  7. **触发 Playground 实验**（failRate=0 → 运行 → 徽标「已完成」+ 总耗时 + 模拟标记日志）。
+- **失败诊断（AC-3）**：每步经 `step()` 包裹，断言失败即截图 `test-results/critical-flows/<step>-<ts>.png` 并把落盘路径写入错误信息（实测已触发过一次并成功落盘）；另有截图能力实测用例（`capability-dashboard.png` 存在且 >0 字节）。
+- Mock API：vite dev 浏览器内 MSW 拦截，不依赖真实后端；干净环境可重复运行。
+- 耗时实测：串联用例 10.3s + 截图能力用例 2.5s（合计 ~16s）。
+- **反 flaky 垫底启动（全量门禁实测 2/2 各挂 1 例后加装）**：`before()` 先等既有浏览器套件（5273–5278）全部退出再启动本套件。原因：全量并行时 6 份 vite+Chrome 叠加把无关计时用例挤出边界——`health.test.mjs` 成功场景实测 760ms > 600ms 上限、`ui-regression` 在 openShellPage 与几何测量之间遭遇导航竞态（header 瞬时为 null）；垫底串行后并发峰值回到基线 5 份，且不改全局 `--test-concurrency`、不动既有测试。独立运行无对端时 10s 探测超时照常启动。
 
 ### T29：pre-commit 快检
 

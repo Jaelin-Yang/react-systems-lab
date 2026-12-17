@@ -1,12 +1,14 @@
 /**
  * 极简 Chrome DevTools Protocol 客户端（UI-02 QA 测试专用，零新增依赖）。
  * 能力：启动 headless Chrome（DevToolsActivePort 自动发现端口）、新建页面目标、
- * 视口模拟、导航、表达式求值、鼠标/键盘事件。仅测试代码，不参与构建与打包。
+ * 视口模拟、导航、表达式求值、鼠标/键盘事件、页面截图（失败诊断物）。
+ * 仅测试代码，不参与构建与打包。
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import process from 'node:process';
 
@@ -171,6 +173,17 @@ export class QaBrowser {
     }
     rmSync(this.userDataDir, { recursive: true, force: true });
   }
+}
+
+/**
+ * 截取当前页面 PNG 落盘（BETE-33 T28 失败诊断物，AC-3）。
+ * 返回写入的绝对路径；父目录不存在则自动创建（test-results/ 已 gitignore）。
+ */
+export async function captureScreenshot(session, filePath) {
+  const { data } = await session.send('Page.captureScreenshot', { format: 'png' });
+  mkdirSync(dirname(filePath), { recursive: true });
+  writeFileSync(filePath, Buffer.from(data, 'base64'));
+  return filePath;
 }
 
 /** spec §4 四视口。 */
