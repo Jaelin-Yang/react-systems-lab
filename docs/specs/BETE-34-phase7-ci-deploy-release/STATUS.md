@@ -1,7 +1,7 @@
 # BETE-34-phase7-ci-deploy-release STATUS
 
 ```text
-state: in_review — T30–T33 四阶段 + CI 修复 + 验证记录回写完成；PR #27 已合入 main（merge 2eec364，deploy run 50030447046 success），dev 线上三项首验 13/13 已回写，待 qa 复验 AC-2
+state: in_review — T30–T33 四阶段 + CI 修复 + 验证记录回写完成；PR #27 已合入 main（merge 2eec364，deploy run 50030447046 success），dev 线上三项首验 13/13 + qa 权威复验 7/7 PASS 均已回写（AC-2 闭环），待 tech-lead 合并 PR #28 并最终状态流转
 branch: agent/dev/f31b9273f0b3（PR #27，自 main @ 5b5afef；tag v0.4.0 @ b655f76）
 done: T30 — `.github/workflows/ci.yml`（pull_request 单 job：npm ci→lint→typecheck→test→build→prettier→!important，QA_CHROME_PATH 指向 runner 预装 Chrome，零 Secrets）；`.nvmrc` + `package.json` engines/packageManager 钉死 node 26.13.1 / npm 12.2.3（三处同源）。
 done: T31 — `.github/workflows/deploy.yml`（push main + workflow_dispatch，pages:write/id-token:write，configure-pages→build→upload-pages-artifact(dist)→deploy-pages，注入 VITE_BASE=/react-systems-lab/、VITE_ENABLE_MSW=true、VITE_API_BASE_URL=/react-systems-lab，零 Secrets）；`vite.config.ts` base 由 VITE_BASE 驱动（默认 /）+ spa-404-fallback 构建插件（outDir 经 configResolved 随本次构建解析）；路由 basename 取 BASE_URL；MSW 裁定 3a 早退条件三处同源，worker URL 随 BASE_URL、health 探测随 API 前缀。
@@ -12,6 +12,7 @@ done: 子路径本地实测（AC-2，裁定 2a/3a）— VITE_BASE 构建 + vite 
 done: 验证记录回写 — spec.md 裁定节标注终裁 1a–7a 并附「验证记录」（CI 首跑 + 子路径实测）；release-checklist §8 tag / §9 CI/干净 clone 已回写。
 done: 合并与首部署 — PR #27 合入 main（merge 2eec364，走 PR）；deploy run 50030447046 success；https://jaelin-yang.github.io/react-systems-lab/ 上线。
 done: 线上三项 dev 首验（AC-2）— fetch + headless Chrome 13/13：① 根路径 200、SPA 导航、子路径刷新；② /users 直访 404 + 404.html 壳渲染正常；③ 同源资源 25 个全在子路径、生产 MSW 出数 mock:true/0.4.0、表格 11 行。记录回写 spec 裁定节「验证记录」与 release-checklist §9。
-剩余回写项: qa 复验 AC-2 线上三项（权威补验，通过后 spec 补记）→ tech-lead 收尾状态流转。
+done: qa 权威复验（AC-2 线上三项）— 7/7 PASS（[通过] 评论 01a28398-1a0d-76eb-bf82-3b96dbe66a23，2026-12-17）：刷新/SPA 导航、子路由直访 404+404.html 壳、同源资源 25/25 越界 0 + 生产 MSW 出数 mock:true/0.4.0、表格 11 行；check.sh ALL PASS、289/289；reviewer 同帖抽查一致。已并入 spec 验证记录与 checklist §9。
+剩余回写项: 无（qa 7/7 复验结果已并入本记录，见 done 行）——仅剩 tech-lead 合并 PR #28 与最终状态流转。
 依赖白名单：零新依赖（裁定 7a，未新增任何依赖）
 ```
