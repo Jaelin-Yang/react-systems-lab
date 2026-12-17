@@ -54,7 +54,7 @@ function Header({ navOpen, onOpenNav }: HeaderProps) {
         footer={null}
         onCancel={() => setAboutOpen(false)}
       >
-        <p>React 工程化实践项目（T00–T33），当前版本 v0.0.1。</p>
+        <p>React 工程化实践项目（T00–T33），当前版本 v0.4.0。</p>
         <p>
           仓库：
           <a

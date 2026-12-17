@@ -39,7 +39,7 @@ function Sidebar({ collapsed, onToggleCollapse, onNavigate }: SidebarProps) {
             </button>
           </Tooltip>
         )}
-        <span className={styles.version}>v0.0.1</span>
+        <span className={styles.version}>v0.4.0</span>
       </div>
     </aside>
   );

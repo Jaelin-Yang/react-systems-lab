@@ -3,6 +3,7 @@
  * T30（AC-1）：CI workflow 触发与步骤构成、无 Secrets、Node/npm 版本三处同源。
  * T31（AC-2）：GitHub Pages 部署 —— 子路径 base/404 fallback/路由 basename/MSW 演示口径 3a。
  * T32（AC-3）：README 全项（Demo/截图/架构概览/文档链接）、过期内容清零、核心文档就位。
+ * T33（AC-4）：LICENSE（MIT）与 README 一致、版本 v0.4.0 同源、发布检查清单就位。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -206,4 +207,57 @@ test('AC-3/T32: docs/architecture.md 与 docs/testing.md 就位，docs 索引无
   // 截图采集脚本入库（零依赖、可复现）
   const capture = read('scripts/capture-screenshots.mjs');
   assert.ok(capture.includes('captureScreenshot'), '截图采集应复用 CDP harness');
+});
+
+test('AC-4/T33: LICENSE 为 MIT 且 README License 段一致（裁定 5a）', () => {
+  const license = read('LICENSE');
+  const readme = read('README.md');
+  assert.match(license, /^MIT License/, 'LICENSE 应为 MIT');
+  assert.match(license, /Copyright \(c\) 2026 Jaelin-Yang/, '版权归项目所有者');
+  assert.ok(
+    readme.includes('[MIT](./LICENSE)') && readme.includes('© 2026 Jaelin-Yang'),
+    'README License 段应链接 LICENSE 且署名一致',
+  );
+  assert.ok(!readme.includes('暂未设置'), 'README 不应再有「License 暂未设置」过期口径');
+});
+
+test('AC-4/T33: 版本 v0.4.0 三处以上同源，全仓无 v0.0.1 残留（裁定 6a）', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.version, '0.4.0', 'package.json version 应为 0.4.0');
+  const lock = JSON.parse(read('package-lock.json'));
+  assert.equal(lock.version, '0.4.0', 'package-lock 顶层 version 应同源');
+  assert.equal(lock.packages[''].version, '0.4.0', 'package-lock 根包 version 应同源');
+  // UI 与文档（ui-design-spec 约定：版本号与 package.json 一致）
+  for (const [name, src] of Object.entries({
+    'src/app/layouts/Sidebar.tsx': read('src/app/layouts/Sidebar.tsx'),
+    'src/app/layouts/Header.tsx': read('src/app/layouts/Header.tsx'),
+    'docs/ui-design-spec.md': read('docs/ui-design-spec.md'),
+    'docs/ui-page-wireframes.md': read('docs/ui-page-wireframes.md'),
+    'src/mocks/data/health.ts': read('src/mocks/data/health.ts'),
+  })) {
+    assert.ok(src.includes('0.4.0') || src.includes('v0.4.0'), `${name} 应同步版本 0.4.0`);
+  }
+  // 全仓 v0.0.1 残留清零（tracked 源码/文档）
+  const files = [
+    'src/app/layouts/Sidebar.tsx',
+    'src/app/layouts/Header.tsx',
+    'docs/ui-design-spec.md',
+    'docs/ui-page-wireframes.md',
+    'src/mocks/data/health.ts',
+    'README.md',
+  ];
+  for (const f of files) {
+    assert.ok(!read(f).includes('0.0.1'), `${f} 不应残留 0.0.1`);
+  }
+});
+
+test('AC-4/T33: 发布检查清单就位（密钥/本地文件/漏洞检查含真实输出记录）', () => {
+  const checklist = read('docs/specs/BETE-34-phase7-ci-deploy-release/release-checklist.md');
+  assert.ok(checklist.split('\n').length > 40, '检查清单应有实质记录');
+  assert.ok(checklist.includes('found 0 vulnerabilities'), '应记录 npm audit --omit=dev 真实输出');
+  assert.ok(checklist.includes('npm audit'), '应记录漏洞检查命令');
+  assert.ok(checklist.includes('.env.example'), '应记录本地文件检查结论');
+  assert.ok(checklist.includes('MIT'), '应记录 LICENSE 结论');
+  assert.ok(checklist.includes('v0.4.0'), '应记录版本标记结论');
+  assert.ok(checklist.includes('回写项'), 'CI/tag/Demo 等回写项应显式标注');
 });

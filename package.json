@@ -1,7 +1,7 @@
 {
   "name": "react-systems-lab",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.4.0",
   "type": "module",
   "packageManager": "npm@12.2.3",
   "engines": {

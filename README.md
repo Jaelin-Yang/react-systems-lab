@@ -68,7 +68,7 @@ npm run dev
 npm run build
 npm run preview
 
-# 测试（node --test：组件 / 集成 / acceptance / 浏览器套件，覆盖 tests/ 全目录；当前基线 286 项）
+# 测试（node --test：组件 / 集成 / acceptance / 浏览器套件，覆盖 tests/ 全目录；当前基线 289 项）
 npm test
 
 # 统一门禁（lint / typecheck / test / build / prettier / no-!important 一次跑完）
@@ -303,4 +303,4 @@ setUnauthorizedHandler(() => {
 
 ## License
 
-暂未设置。如需开源发布，将由项目所有者选择后补充。
+[MIT](./LICENSE) © 2026 Jaelin-Yang
