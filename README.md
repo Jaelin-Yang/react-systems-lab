@@ -6,6 +6,22 @@
 
 > **Status:** Personal learning project / open-source portfolio project
 
+## 在线 Demo
+
+**https://jaelin-yang.github.io/react-systems-lab/** —— GitHub Pages 部署（子路径 `/react-systems-lab/`，
+`.github/workflows/deploy.yml` 自动发布）。生产构建经 `VITE_ENABLE_MSW=true` 启用 MSW Mock，
+无需后端即可完整体验（mock 数据随包公开、无任何密钥）。
+
+截图（桌面 1440×900，`node scripts/capture-screenshots.mjs` 采集，入库于 `docs/screenshots/`）：
+
+| Dashboard                                    | 用户管理                                |
+| -------------------------------------------- | --------------------------------------- |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![用户管理](docs/screenshots/users.png) |
+
+| 商品管理                                   | Engineering Playground                         | 系统设置                                   |
+| ------------------------------------------ | ---------------------------------------------- | ------------------------------------------ |
+| ![商品管理](docs/screenshots/products.png) | ![Playground](docs/screenshots/playground.png) | ![系统设置](docs/screenshots/settings.png) |
+
 ## 项目定位
 
 React Systems Lab 不是后台管理系统，也不是组件库，而是一个**可运行的 React 工程化实践平台**：
@@ -52,7 +68,7 @@ npm run dev
 npm run build
 npm run preview
 
-# 测试（node --test：组件 / 集成 / acceptance，覆盖 tests/ 全目录；当前基线 246 项）
+# 测试（node --test：组件 / 集成 / acceptance / 浏览器套件，覆盖 tests/ 全目录；当前基线 289 项）
 npm test
 
 # 统一门禁（lint / typecheck / test / build / prettier / no-!important 一次跑完）
@@ -87,6 +103,28 @@ react-systems-lab/
 ├── PROJECT_PLAN.md    # 完整执行计划（T00–T33）
 └── CONTRIBUTING.md    # 贡献与协作约定
 ```
+
+## 架构概览
+
+分层单向依赖（组装层 `app` → 业务 `features` → 共享层 `api`/`components`/`hooks`），
+由 `tests/integration/featureBoundaries.test.mjs` 在每次测试中强制：
+
+```text
+main.tsx ─→ AppProviders（antd 主题 → Query 单例 → 启动兜底 → 路由）
+              ├─ initDevMsw()：MSW 启动（dev 默认；生产仅 VITE_ENABLE_MSW=true，裁定 3a）
+              └─ router（basename 取 BASE_URL，页面全部 React.lazy 分包）
+                   └─ ShellLayout ─→ features/<page>（Page 容器 → hooks/queries → api service）
+                        └─ Axios 单例（mswReady 门闩 → 拦截器信封解析 / 错误归一）
+                             └─ MSW Service Worker（dev / Demo）或真实网络
+```
+
+- **状态分工**：服务端数据进 TanStack Query（缓存策略显式写死于 `src/api/queryClient.ts`）；
+  UI 偏好进 Zustand `prefsStore`（持久化）；表单本地态在 React Hook Form —— 三者不混写
+  （CLAUDE.md 规则 13，`prefsStore.test.mjs` 双向断言）。
+- **Mock 边界**：业务数据只经 MSW HTTP 暴露，禁止直接 import `src/mocks/data/`
+  （`tests/mocks/isolation.test.mjs` 断言）。
+- 完整说明（启动链路、请求链路、目录职责）见 [docs/architecture.md](./docs/architecture.md)；
+  测试分层与浏览器套件见 [docs/testing.md](./docs/testing.md)。
 
 ## 应用 Shell 与路由
 
@@ -173,11 +211,13 @@ const emptyText = hasFilters ? (
 
 ### Mock（MSW）
 
-- **启动**：`npm run dev` 在 dev 下自动注册 Service Worker（`src/mocks/start.ts`），启动后探测 `GET /api/health`，Network 面板立即可见模拟请求；生产构建不含启动分支。
+- **启动**：dev 下自动注册 Service Worker（`src/mocks/start.ts`），启动后按 `VITE_API_BASE_URL` 探测 `GET /api/health`，Network 面板立即可见模拟请求；生产构建默认不启动，仅 `VITE_ENABLE_MSW=true` 显式启用（GitHub Pages Demo 构建注入，mock 数据随包公开、无密钥）。
 - **开关 / 场景**（环境变量）：
-  - `VITE_ENABLE_MSW=false` — dev 下显式关闭 Mock；
+  - `VITE_ENABLE_MSW=false` — 任何环境显式关闭 Mock；
+  - `VITE_ENABLE_MSW=true` — 生产构建显式开启（演示口径，裁定 3a；`.env.example` 有注释说明）；
   - `VITE_MSW_SCENARIO=success | delay | failure` — 切换基础响应场景（默认 `success`，非法值回落 `success`）；
-  - `VITE_API_BASE_URL` — Client 的 baseURL（默认空 = 同源请求）。
+  - `VITE_API_BASE_URL` — Client 的 baseURL（默认空 = 同源请求；子路径部署须含子路径前缀，使请求落在 Service Worker scope 内）；
+  - `VITE_BASE` — 构建 base 子路径（默认 `/`；`deploy.yml` 注入 `/react-systems-lab/`，与 `vite.config.ts` 同源）。
 - **目录**：`src/mocks/handlers/`（路由）、`src/mocks/data/`（固定数据，禁止业务直引）、`src/mocks/scenarios/`（场景解析）。
 - **测试复用**：node 测试经 `createMockServer(scenario)` 拦截真实 HTTP，与 dev 共用同一套 handlers（`src/mocks/server.ts`），示例见 `tests/api/client.test.mjs`。
 
@@ -240,7 +280,9 @@ setUnauthorizedHandler(() => {
 ## 文档
 
 - [执行计划](./PROJECT_PLAN.md) — 分阶段任务、验收标准与架构约定
-- `docs/` — 设计与工程约定文档：
+- `docs/` — 设计与工程约定文档（完整索引见 [docs/README.md](./docs/README.md)）：
+  - [architecture.md](./docs/architecture.md) — 架构总览：分层、启动/请求链路、状态分工、Mock 边界、路由与分包
+  - [testing.md](./docs/testing.md) — 测试说明：node:test 分层、运行方式、Mock 复用、浏览器套件与提交约定
   - [ui-design-spec.md](./docs/ui-design-spec.md) — UI 设计规范（配套页面线框与参考图 `ui-page-wireframes.md` / `ui-reference/`）
   - [request-governance.md](./docs/request-governance.md) — 请求治理实验原理与边界：缓存 / 去重 / 并发限制三方区分、指标来源与本地模拟边界
   - [query-key-convention.md](./docs/query-key-convention.md) — TanStack Query Key 组织约定（结构、参数进 Key、失效范围）
@@ -261,4 +303,4 @@ setUnauthorizedHandler(() => {
 
 ## License
 
-暂未设置。如需开源发布，将由项目所有者选择后补充。
+[MIT](./LICENSE) © 2026 Jaelin-Yang

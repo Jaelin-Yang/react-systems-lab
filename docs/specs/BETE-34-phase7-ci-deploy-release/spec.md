@@ -49,17 +49,23 @@
 
 ## 裁定（Rulings，评论区结论回写此处）
 
-> 7 个候选问题由编排者开单时列出，待 tech-lead 终裁后回写本节；评论区不再作为权威源。
+> 7 个候选问题由编排者开单时列出，**tech-lead 已终裁（2026-12-17）并回写本节**；评论区不再作为权威源。
 
-1. **T30 CI 跑不跑浏览器套件**：a) 完整 `check.sh` 单 job（含 CDP 浏览器套件，ubuntu-latest 自带 Chrome，全量约 3–4 分钟）；b) 拆两 job（快检 lint/tsc/test/build 先行 + 浏览器套件并行）；c) CI 只跑非浏览器测试，浏览器套件仅本地。
-2. **T31 托管平台**：a) GitHub Pages（同仓库零额外账号，Actions 直接部署）；b) Cloudflare Pages；c) Vercel/Netlify。
-3. **T31 生产 MSW 口径**：a) 演示配置启用（`VITE_ENABLE_MSW` 显式 true 时生产也启 Mock——mock 数据随包公开、无密钥，是无后端 demo 的唯一可行口径；改 `start.ts` 早退条件）；b) 维持生产关闭（demo 数据页将全部空转/报错，仅展示静态壳）。
-4. **T32 文档范围**：a) README 硬性全项 + 补 `docs/architecture.md`、`docs/testing.md` 两篇核心，其余以既有文档链接（request-governance / query-key-convention / feature-boundaries / performance-report）；b) L1 建议五篇全补 + `docs/decisions/`。
-5. **T33 License**：a) MIT（个人作品集惯例、改动许可可随时调整——版权归项目所有者）；b) Apache-2.0；c) 其他。
-6. **T33 版本标记**：a) 按 README Roadmap 打 `v0.4.0`（Quality engineering：测试、CI 和部署——与已公开 Roadmap 一致）；b) L1 原文 `v0.1.0`（与 Roadmap 冲突，需同步改 Roadmap）。
-7. **依赖白名单**：a) **零新依赖**（T30–T33 均为配置/文档/流程，Actions 与 Pages 均为平台能力）；b) 白名单候选待提（提报时附收益代价）。
+1. **T30 CI 跑不跑浏览器套件**：a) 完整 `check.sh` 单 job（含 CDP 浏览器套件，ubuntu-latest 自带 Chrome，全量约 3–4 分钟）；b) 拆两 job（快检 lint/tsc/test/build 先行 + 浏览器套件并行）；c) CI 只跑非浏览器测试，浏览器套件仅本地。 — **终裁：1a**（L1 五步拆为独立 `run:` 步骤保证失败可归因；浏览器套件随 `npm test` 全量执行，不拆 job、不加测试过滤；首跑实测 Chrome headless，记录见下「验证记录」）。
+2. **T31 托管平台**：a) GitHub Pages（同仓库零额外账号，Actions 直接部署）；b) Cloudflare Pages；c) Vercel/Netlify。 — **终裁：2a**（子路径 `/react-systems-lab/`，`deploy.yml` 走 Pages OIDC 最小权限）。
+3. **T31 生产 MSW 口径**：a) 演示配置启用（`VITE_ENABLE_MSW` 显式 true 时生产也启 Mock——mock 数据随包公开、无密钥，是无后端 demo 的唯一可行口径；改 `start.ts` 早退条件）；b) 维持生产关闭（demo 数据页将全部空转/报错，仅展示静态壳）。 — **终裁：3a**（常规生产构建默认关闭；Demo 构建注入 `VITE_ENABLE_MSW=true` 显式开启）。
+4. **T32 文档范围**：a) README 硬性全项 + 补 `docs/architecture.md`、`docs/testing.md` 两篇核心，其余以既有文档链接（request-governance / query-key-convention / feature-boundaries / performance-report）；b) L1 建议五篇全补 + `docs/decisions/`。 — **终裁：4a**。
+5. **T33 License**：a) MIT（个人作品集惯例、改动许可可随时调整——版权归项目所有者）；b) Apache-2.0；c) 其他。 — **终裁：5a**（LICENSE 文件与 README License 段一致）。
+6. **T33 版本标记**：a) 按 README Roadmap 打 `v0.4.0`（Quality engineering：测试、CI 和部署——与已公开 Roadmap 一致）；b) L1 原文 `v0.1.0`（与 Roadmap 冲突，需同步改 Roadmap）。 — **终裁：6a**（Roadmap 不动；注解 tag `v0.4.0` 已推送）。
+7. **依赖白名单**：a) **零新依赖**（T30–T33 均为配置/文档/流程，Actions 与 Pages 均为平台能力）；b) 白名单候选待提（提报时附收益代价）。 — **终裁：7a**（本批新增依赖 0；任何新依赖须先在本 issue 提报获批）。
 
-**候选建议（编排者倾向，非终裁）**：1a 或 1b / 2a / 3a / 4a / 5a / 6a / 7a。
+**终裁汇总：1a / 2a / 3a / 4a / 5a / 6a / 7a。**
+
+### 验证记录（裁定 1a/2a/3a 要求的回写）
+
+- **CI 首跑（裁定 1a：Chrome headless 实测）**：PR #27 检查 `ci` 绿（run `50010703002` attempt 2，总 3m8s，289/289）。步骤实测：Setup Node ~1s / npm ci 10s / ESLint 5s / TypeScript 4s / **Test 157s**（其中浏览器实测套件 headless Chrome + CDP 32.1s，四视口诊断全过）/ Production build ~1s / Prettier 4s / no-!important <1s。`QA_CHROME_PATH=/usr/bin/google-chrome` 在 runner 预装 Chrome 下验证可用。两次失败记录：① 首个历史 run `50008332582`——`spa-404-fallback` 写死项目 `dist` 导致 code-splitting 测试（`--outDir /tmp/…`）阶段 ENOENT，修复 `3a1a964`（插件经 `configResolved` 随本次构建解析 outDir，回归锁入 AC 白盒）；② attempt 1——`ui-regression` AC-5 键盘焦点用例偶发 flaky（/products 首个 Tab 落 BODY），同 commit 无关、本地与 attempt 2 复跑均过，`gh run rerun --failed` 后绿（未改 CI 配置）。
+- **子路径本地实测（裁定 2a/3a，AC-2 验证记录）**：以 `VITE_BASE=/react-systems-lab/ VITE_ENABLE_MSW=true VITE_API_BASE_URL=/react-systems-lab` 构建，`vite preview`（**preview 进程须同样注入 `VITE_BASE`**，否则 base 回落 `/`、子路径请求落 SPA fallback）+ 真实 headless Chrome 9/9 过：直访/刷新 `/react-systems-lab/users` 渲染用户管理且 pathname 保持子前缀；根路径归位 Dashboard；文档内资源引用（含运行时 modulepreload 绝对 URL，按 pathname 解析）全部落在 `/react-systems-lab/` 下；页面内 `fetch('/react-systems-lab/api/health')` 命中 MSW 返回 `{"code":"OK",…,"version":"0.4.0","mock":true}`（3a 演示口径）；Dashboard 无错误态；Sidebar 导航到商品管理正常。`dist/404.html` 与 `index.html` 一致。
+- **线上公开 URL**：Pages 已启用（build_type=workflow），地址 `https://jaelin-yang.github.io/react-systems-lab/`；`deploy.yml` 触发于 push main，**首次部署发生在 PR #27 合并后**，届时由 qa 验证刷新/子路由/资源路径并回写本节。
 
 ## 提交节奏
 

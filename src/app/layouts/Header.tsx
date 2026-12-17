@@ -41,7 +41,11 @@ function Header({ navOpen, onOpenNav }: HeaderProps) {
       </div>
       <Dropdown menu={{ items: menuItems, onClick: onMenuClick }} trigger={['click']}>
         <button type="button" className={styles.userButton} aria-label="用户菜单">
-          <Avatar size={32} className={styles.avatar} src="https://avatars.githubusercontent.com/u/95004639?v=4">
+          <Avatar
+            size={32}
+            className={styles.avatar}
+            src="https://avatars.githubusercontent.com/u/95004639?v=4"
+          >
             J
           </Avatar>
           <span className={styles.userName}>Jalen</span>
@@ -54,7 +58,7 @@ function Header({ navOpen, onOpenNav }: HeaderProps) {
         footer={null}
         onCancel={() => setAboutOpen(false)}
       >
-        <p>React 工程化实践项目（T00–T33），当前版本 v0.0.1。</p>
+        <p>React 工程化实践项目（T00–T33），当前版本 v0.4.0。</p>
         <p>
           仓库：
           <a

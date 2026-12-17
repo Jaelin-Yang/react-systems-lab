@@ -12,6 +12,6 @@ export interface HealthPayload {
 export const healthData: HealthPayload = {
   status: 'up',
   service: 'react-systems-lab',
-  version: '0.0.1',
+  version: '0.4.0',
   mock: true,
 };
