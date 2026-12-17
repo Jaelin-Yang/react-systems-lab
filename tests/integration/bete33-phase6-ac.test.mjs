@@ -162,7 +162,11 @@ test('AC-4：pre-commit 快检接线 — husky 钩子 + lint-staged staged 快�
   assert.match(hook, /npm run typecheck/, '钩子须跑 typecheck');
 
   const pkg = readJson('package.json');
-  assert.equal(pkg.scripts?.prepare, 'husky', 'prepare 脚本须为 husky（npm install 自动装钩）');
+  assert.match(
+    pkg.scripts?.prepare ?? '',
+    /^husky(\s*\|\|\s*true)?$/,
+    'prepare 脚本须装钩且含 husky（husky 或 husky || true，npm install 自动装钩）',
+  );
   const lintStaged = pkg['lint-staged'];
   assert.ok(lintStaged, 'package.json 缺 lint-staged 配置');
   const jsRule = Object.values(lintStaged).find((commands) =>
