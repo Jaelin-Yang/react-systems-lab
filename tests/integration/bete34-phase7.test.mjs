@@ -2,6 +2,7 @@
  * BETE-34 Phase 7（T30–T33）AC 白盒断言 —— 随四阶段提交逐步扩展（只增不破）。
  * T30（AC-1）：CI workflow 触发与步骤构成、无 Secrets、Node/npm 版本三处同源。
  * T31（AC-2）：GitHub Pages 部署 —— 子路径 base/404 fallback/路由 basename/MSW 演示口径 3a。
+ * T32（AC-3）：README 全项（Demo/截图/架构概览/文档链接）、过期内容清零、核心文档就位。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -138,4 +139,71 @@ test('AC-2/T31: 生产 MSW 演示口径 3a — 三处早退条件一致，worker
     'worker URL 随 BASE_URL（子路径 SW scope）',
   );
   assert.ok(start.includes('apiBase'), '探测请求随 VITE_API_BASE_URL 对齐子路径');
+});
+
+test('AC-3/T32: README 含 L1 全项 — Demo 链接、五页截图、架构概览、核心文档链接', () => {
+  const readme = read('README.md');
+  // 章节全项（AC-3 清单）
+  for (const heading of [
+    '## 项目定位',
+    '## 在线 Demo',
+    '## 技术栈',
+    '## 本地运行',
+    '## 项目结构',
+    '## 架构概览',
+    '## Roadmap',
+    '## 贡献',
+    '## License',
+  ]) {
+    assert.ok(readme.includes(heading), `README 缺少章节：${heading}`);
+  }
+  // 在线 Demo（裁定 2a 子路径 URL）
+  assert.ok(
+    readme.includes('https://jaelin-yang.github.io/react-systems-lab/'),
+    'README 应含在线 Demo 链接',
+  );
+  // 截图：README 引用 + 文件真实存在且为非空 PNG
+  for (const shot of ['dashboard', 'users', 'products', 'playground', 'settings']) {
+    assert.ok(readme.includes(`docs/screenshots/${shot}.png`), `README 应引用截图 ${shot}.png`);
+    const buf = readFileSync(path.join(root, 'docs', 'screenshots', `${shot}.png`));
+    assert.ok(buf.length > 10_000, `${shot}.png 不应为空文件`);
+    assert.equal(buf.readUInt32BE(0), 0x89504e47, `${shot}.png 应有 PNG 文件头`);
+  }
+  // 架构概览 + 文档链接
+  assert.ok(readme.includes('docs/architecture.md'), 'README 应链接 architecture.md');
+  assert.ok(readme.includes('docs/testing.md'), 'README 应链接 testing.md');
+});
+
+test('AC-3/T32: README 数字与口径无过期内容（基线实测、生产 MSW 口径与裁定 3a 一致）', () => {
+  const readme = read('README.md');
+  assert.ok(!readme.includes('246'), '过期测试基线 246 应已修正');
+  const match = readme.match(/当前基线 (\d+) 项/);
+  assert.ok(match, 'README 应标注实测测试基线');
+  assert.ok(Number(match[1]) >= 283, `基线标注（${match?.[1]}）不应低于当前实测 283`);
+  // Mock 生产口径（裁定 3a）：旧说法「生产构建不含启动分支」已废止
+  assert.ok(!readme.includes('生产构建不含启动分支'), '过期的生产 Mock 口径应已更新');
+  assert.ok(readme.includes('VITE_ENABLE_MSW=true'), 'README 应说明生产演示开关');
+  assert.ok(readme.includes('VITE_BASE'), 'README 应说明构建 base 子路径变量');
+});
+
+test('AC-3/T32: docs/architecture.md 与 docs/testing.md 就位，docs 索引无过期占位', () => {
+  const arch = read('docs/architecture.md');
+  const testing = read('docs/testing.md');
+  assert.ok(arch.split('\n').length > 40, 'architecture.md 应有实质内容');
+  assert.ok(testing.split('\n').length > 40, 'testing.md 应有实质内容');
+  assert.ok(arch.includes('TanStack Query') && arch.includes('Zustand'), '架构文档应覆盖状态分工');
+  assert.ok(arch.includes('mswReady'), '架构文档应覆盖启动门闩链路');
+  assert.ok(testing.includes('node:test'), '测试文档应说明测试栈');
+  assert.ok(testing.includes('check.sh'), '测试文档应说明统一门禁');
+  assert.ok(testing.includes('QA_CHROME_PATH'), '测试文档应说明浏览器路径覆盖');
+  // docs 索引（docs/README.md）收录新文档且无「将随任务推进补充」过期占位
+  const index = read('docs/README.md');
+  assert.ok(
+    index.includes('architecture.md') && index.includes('testing.md'),
+    'docs 索引应收录新文档',
+  );
+  assert.ok(!index.includes('将随任务推进补充'), 'docs 索引过期占位应已更新');
+  // 截图采集脚本入库（零依赖、可复现）
+  const capture = read('scripts/capture-screenshots.mjs');
+  assert.ok(capture.includes('captureScreenshot'), '截图采集应复用 CDP harness');
 });
