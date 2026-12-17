@@ -78,6 +78,7 @@ async function waitForPeerServersFinish() {
     await delay(500);
   }
   if (!sawPeer) return; // 独立运行：没有对端，直接启动
+  globalThis.console.log('[critical-flows] 检测到对端浏览器套件（5273–5278），等待其全部退出…');
 
   const finishDeadline = Date.now() + 300_000;
   let closedStreak = 0;
@@ -92,6 +93,7 @@ async function waitForPeerServersFinish() {
     await delay(1_000);
   }
   // 超时兜底：照常启动（宁可回到并行也不让套件卡死）
+  globalThis.console.log('[critical-flows] 等待对端退出超时（300s），照常启动本套件');
 }
 
 /** 等 Dashboard 就绪：唯一 h1 + 统计卡落地（骨架 role=status 消失）。 */
