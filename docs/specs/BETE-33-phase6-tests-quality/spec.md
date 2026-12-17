@@ -121,9 +121,14 @@
 - 耗时实测：串联用例 10.3s + 截图能力用例 2.5s（合计 ~16s）。
 - **反 flaky 垫底启动（全量门禁实测 2/2 各挂 1 例后加装）**：`before()` 先等既有浏览器套件（5273–5278）全部退出再启动本套件。原因：全量并行时 6 份 vite+Chrome 叠加把无关计时用例挤出边界——`health.test.mjs` 成功场景实测 760ms > 600ms 上限、`ui-regression` 在 openShellPage 与几何测量之间遭遇导航竞态（header 瞬时为 null）；垫底串行后并发峰值回到基线 5 份，且不改全局 `--test-concurrency`、不动既有测试。独立运行无对端时 10s 探测超时照常启动。
 
-### T29：pre-commit 快检
+### T29：pre-commit 快检（2026-12-17）
 
-见下方 STATUS 与 `CONTRIBUTING.md`「提交规范」段。
+- 新增 devDependency：`husky@^9.1.7` + `lint-staged@^17.7.0`（白名单 2/3、3/3；累计 3 个，无 Playwright）。
+- `package.json`：`"prepare": "husky"`（npm install 自动装钩）+ `lint-staged` 配置（staged 的 `eslint --fix` + `prettier --write`，js/ts/mjs 类与 json/md/css/less/yml 分组）。
+- `.husky/pre-commit`（裁定 4a 快检集）：`npx lint-staged --no-stash` → `npm run typecheck`（全量 `tsc --noEmit`，实测约 3.6s；lint 只跑 staged 文件）；目标 <10s。全量 `check.sh` 留给 Hooks/CI。
+- `--no-stash` 依据：本仓 worktree 与主检出共享一份 git stash 列表（仓库规则禁用 stash），且 agent 提交总是整文件暂存，无需 lint-staged 备份暂存。
+- **「错误代码无法提交」演示（AC-4）**：构造 `tests/t29-demo-error.mjs`（`undefinedThing` → eslint `no-undef` 错误、不可自动修复），`git add` 后 `git commit` → lint-staged 报错 + `husky - pre-commit script failed (code 1)`，HEAD 停在上一提交，文件仍处于暂存态；演示后已清理，未入库。
+- 约定与 `--no-verify` 跳过规则（仅限元数据类紧急操作、跳过后必须补跑 check.sh）已写入 `CONTRIBUTING.md`「提交钩子」段。
 
 ## 依赖与风险
 
