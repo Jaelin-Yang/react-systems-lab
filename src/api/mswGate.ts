@@ -14,8 +14,9 @@ export const mswReady: Promise<void> = new Promise<void>((resolve) => {
   releaseGate = resolve;
 });
 
-// 非 dev 立即放行（生产 / node 测试）；dev 等 initDevMsw 放行。
-if (!import.meta.env?.DEV) releaseGate();
+// 非 dev 且未显式开启 MSW → 立即放行（常规生产 / node 测试）；
+// dev 与「VITE_ENABLE_MSW=true 的生产 Demo」等 initDevMsw → startMock 完成后放行（裁定 3a）。
+if (!import.meta.env?.DEV && import.meta.env?.VITE_ENABLE_MSW !== 'true') releaseGate();
 
 /** 放行门闩（幂等，resolve 二次调用无效果）。 */
 export function releaseMswReady(): void {

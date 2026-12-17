@@ -1,0 +1,62 @@
+# BETE-34 T31：GitHub Pages 部署（裁定 2a — 子路径 /react-systems-lab/，
+# build_type=workflow 的 artifact 部署，无 branch 发布源）。
+# 演示口径（裁定 3a）：构建注入 VITE_ENABLE_MSW=true 显式开启生产 Mock，
+# 无任何 Secrets；权限最小化 contents: read / pages: write / id-token: write。
+# VITE_BASE / VITE_API_BASE_URL 与 vite.config.ts、MSW scope 同源。
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node（.nvmrc 同源，npm 缓存按 lockfile）
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies（npm ci，lockfile）
+        run: npm ci
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build（子路径 base + 生产 MSW 演示口径）
+        run: npm run build
+        env:
+          VITE_BASE: /react-systems-lab/
+          VITE_ENABLE_MSW: 'true'
+          VITE_API_BASE_URL: /react-systems-lab
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
