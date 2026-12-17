@@ -69,11 +69,17 @@ npm audit
 - UI 同步：`Sidebar.tsx` / `Header.tsx` / `docs/ui-design-spec.md` / `docs/ui-page-wireframes.md`
   版本号 `v0.4.0`；`src/mocks/data/health.ts` mock version `0.4.0`。
 - 全仓 `v0.0.1` 残留：**0**。
-- 注解 tag `v0.4.0`：随 T33 提交创建并推送 —— **回写项**。
+- 注解 tag `v0.4.0`：随 T33 提交（`b655f76`）创建并已推送（指向 T33 提交）。
 
-## 9. CI 状态 / 干净环境（回写项）
+## 9. CI 状态 / 干净环境
 
-- CI 首跑（PR → main）：`npm ci → lint → typecheck → test → build → prettier → !important`
-  全绿 + Chrome headless 实测记录 → **PR 创建后回写本文件与 spec 裁定节**。
-- 干净 clone 启动：由 CI 的 `npm ci`（lockfile 全新安装）+ 全量 `npm test` 覆盖，同上回写。
-- 线上 Demo（AC-2 公开 URL 刷新/子路由/资源路径）：Pages 首次部署后回写。
+- CI 首跑（PR #27 → main）：`npm ci → lint → typecheck → test → build → prettier → !important`
+  **全绿**（run `50010703002` attempt 2，3m8s，289/289）+ Chrome headless 实测记录
+  （浏览器套件 32.1s，`QA_CHROME_PATH=/usr/bin/google-chrome`）→ 已回写本文件与
+  spec 裁定节「验证记录」。失败史：首跑 ENOENT（`spa-404-fallback` 写死 dist，
+  修复 `3a1a964`）；attempt 1 键盘焦点用例偶发 flaky，rerun 后绿（未改 CI 配置）。
+- 干净 clone 启动：由 CI 的 `npm ci`（runner 全新环境 lockfile 安装）+ 全量
+  `npm test` 289/289 覆盖 —— **已验证**（即上述 CI 首跑）。
+- 线上 Demo（AC-2 公开 URL 刷新/子路由/资源路径）：**回写项** —— Pages 首次部署
+  发生在 PR #27 合并 push main 之后（`deploy.yml` 触发），届时由 qa 验证回写；
+  合并前本地子路径实测 9/9 已记录于 spec 裁定节「验证记录」。
