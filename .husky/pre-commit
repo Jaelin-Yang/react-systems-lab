@@ -1,0 +1,6 @@
+# BETE-33 T29 快检（裁定 4a）：只查 staged 文件 + 全量 typecheck，目标 <10s。
+# 全量门禁 bash scripts/check.sh 留给 Hooks/CI；跳过规则见 CONTRIBUTING.md。
+# --no-stash：本仓 worktree 与主检出共享一份 git stash 列表（仓库安全规则：禁用 stash），
+# 且 agent 提交总是整文件暂存，无需备份暂存。
+npx lint-staged --no-stash
+npm run typecheck

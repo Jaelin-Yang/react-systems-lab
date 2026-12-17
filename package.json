@@ -7,11 +7,22 @@
   "scripts": {
     "dev": "vite",
     "test": "node --experimental-test-module-mocks --import ./tests/helpers/register.mjs --test tests/",
+    "coverage": "c8 --reporter=text --reporter=lcov npm test",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "prepare": "husky || true"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,mjs}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,css,less,yml,yaml}": [
+      "prettier --write"
+    ]
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.20",
@@ -34,13 +45,16 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "axios": "^1.22.0",
+    "c8": "^12.0.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
+    "husky": "^9.1.7",
     "less": "^4.9.1",
+    "lint-staged": "^17.7.0",
     "msw": "^3.0.11",
     "prettier": "^3.10.2",
     "rollup-plugin-visualizer": "^7.3.0",
