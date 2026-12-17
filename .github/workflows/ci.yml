@@ -1,0 +1,57 @@
+# BETE-34 T30：PR 门禁流水线（裁定 1a — 单 job，L1 五步拆独立 run: 步骤，
+# prettier / !important 为后续独立步骤，与 scripts/check.sh 同命令同序）。
+# 浏览器套件（tests/**/*-browser.test.mjs）随 `npm test` 执行，不拆 job（裁定 1a）。
+# Node 版本经 node-version-file 与 .nvmrc / package.json engines 三处同源；
+# npm 版本由该 Node 发行版自带（engines.npm 钉死 12.2.3）。
+# 无任何 Secrets：全部步骤只用 lockfile 与开源 action（AC-1）。
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      # 浏览器套件经 CDP 启动 headless Chrome（tests/helpers/cdp-client.mjs）。
+      # ubuntu-latest 预装 Google Chrome 于 /usr/bin/google-chrome；
+      # 首跑 headless 实测结果回写 spec 裁定 1 执行记录。
+      QA_CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node（.nvmrc 同源，npm 缓存按 lockfile）
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies（npm ci，lockfile）
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Test（unit / component / browser 随 npm test）
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Prettier check
+        run: npx prettier --check .
+
+      - name: No !important in src/
+        run: |
+          if grep -rn '!important' src/; then
+            echo '::error::!important found in src/'
+            exit 1
+          fi
