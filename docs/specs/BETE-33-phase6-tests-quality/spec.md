@@ -93,17 +93,17 @@
 
 ### T27：L1 优先 7 项映射核验（2026-12-17）
 
-| #   | L1 优先项               | 测试文件                                                                                                                   | 结论   |
-| --- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 1   | HTTP 错误转换           | `tests/api/interceptors.test.mjs`                                                                                          | 已覆盖 |
-| 2   | Query Key 工具函数      | `tests/api/queryClient.test.mjs`                                                                                           | 已覆盖 |
-| 3   | Zod schema              | `tests/integration/userFormSchema.test.mjs`                                                                                | 已覆盖 |
-| 4   | 表单校验                | `tests/integration/userFormSchema.test.mjs`、`tests/integration/settings.test.mjs`                                         | 已覆盖 |
-| 5   | 用户列表加载/失败/空态  | `tests/integration/pageStates.test.mjs`、`tests/integration/users.test.mjs`、`tests/integration/dashboardQueries.test.mjs` | 已覆盖 |
-| 6   | CRUD 操作反馈           | `tests/integration/users.test.mjs`（新增/删除成败双路径、播报与行移除）                                                    | 已覆盖 |
-| 7   | Error Boundary fallback | `tests/components/PageErrorBoundary.test.mjs`                                                                              | 已覆盖 |
+| #   | L1 优先项               | 测试文件（逐条实核 test 标题）                                                                                                                                                                                           | 结论   |
+| --- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| 1   | HTTP 错误转换           | `tests/api/interceptors.test.mjs`：401/403/500 归一 kind+status、401 闩锁、tokenProvider 抛错、敏感数据脱敏                                                                                                              | 已覆盖 |
+| 2   | Query Key 工具函数      | `tests/api/queryClient.test.mjs`：搜索/分页/筛选参数进 Key 互不串写、retry 策略按 ApiError 分型                                                                                                                          | 已覆盖 |
+| 3   | Zod schema              | `tests/integration/userFormSchema.test.mjs`：必填/格式/枚举/trim/唯一（含编辑排除自身）                                                                                                                                  | 已覆盖 |
+| 4   | 表单校验                | `tests/integration/userFormSchema.test.mjs`（RHF+zodResolver 收敛）、`tests/integration/settings.test.mjs`（settingsPrefsSchema 出厂过/越界拒）                                                                          | 已覆盖 |
+| 5   | 用户列表加载/失败/空态  | `tests/integration/users.test.mjs`（就绪/无匹配/暂无/接口失败 ErrorState+重试）、`pageStates.test.mjs`（骨架 role=status）、`dashboardQueries.test.mjs`（stats/activities 失败 → role=alert + 重试 refetch）             | 已覆盖 |
+| 6   | CRUD 操作反馈           | `tests/integration/users.test.mjs`（新增弹窗必填、编辑回填+失败 role=alert 保留输入、提交中 loading、删除确认危险按钮）、`tests/integration/users-browser.test.mjs`（成功关窗+播报、删除确认→行移除+播报，CDP 行为实测） | 已覆盖 |
+| 7   | Error Boundary fallback | `tests/components/PageErrorBoundary.test.mjs`：渲染抛错兜底 ErrorState（重试+错误详情）、重试恢复 children、自定义 fallback 优先                                                                                         | 已覆盖 |
 
-- 结论：7/7 已覆盖，无真实缺口，未新增测试（裁定 2a「只补真实缺口」）；全部断言用户可观察行为（可见文本、播报、行移除、表单错误态），不依赖内部实现。
+- 结论（2026-12-17 逐文件实核）：7/7 已覆盖，无真实缺口，未新增测试（裁定 2a「只补真实缺口」）；断言均为用户可观察行为（可见文本、aria-live 播报、行移除、表单错误态、重试恢复），不依赖内部实现；不附覆盖率数据报告（裁定 2a）。
 
 ### T28：关键流程自动化（按裁定 3b 路线）
 
