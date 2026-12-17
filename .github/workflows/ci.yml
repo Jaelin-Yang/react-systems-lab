@@ -49,9 +49,19 @@ jobs:
       - name: Prettier check
         run: npx prettier --check .
 
+      # grep 退出码区分（与 scripts/check.sh 同命令同序，BETE-35 项 4）：
+      # 0=有匹配（拦截）、1=无匹配（通过）、2+=grep 自身出错必须失败。
+      # GH Actions 默认 bash -e：须先 || rc=$? 捕获退出码，非零不得提前终止脚本。
       - name: No !important in src/
         run: |
-          if grep -rn '!important' src/; then
+          grep_rc=0
+          grep -rn '!important' src/ || grep_rc=$?
+          if [ "$grep_rc" -eq 0 ]; then
             echo '::error::!important found in src/'
+            exit 1
+          elif [ "$grep_rc" -eq 1 ]; then
+            echo 'no !important in src/'
+          else
+            echo "::error::grep failed with exit ${grep_rc} (not a clean no-match)"
             exit 1
           fi

@@ -14,11 +14,17 @@ step "test";        npm run --silent test        && ok test        || bad test
 step "build";       npm run --silent build       && ok build       || bad build
 step "prettier";    npx prettier --check .      && ok prettier    || bad prettier
 
+# grep 退出码区分（BETE-35 项 4）：0=有匹配（拦截）、1=无匹配（通过）、2+=grep 自身出错
+# （如目录缺失/权限问题）——必须失败，不能与「无匹配」混同放行。门禁语义不变。
 step "!important 禁用检查"
-if grep -rn '!important' src/ 2>/dev/null; then
+grep_rc=0
+grep -rn '!important' src/ 2>/dev/null || grep_rc=$?
+if [ "$grep_rc" -eq 0 ]; then
   bad "!important found in src/"
-else
+elif [ "$grep_rc" -eq 1 ]; then
   ok "no !important in src/"
+else
+  bad "grep 检查自身失败（exit ${grep_rc}，非无匹配）"
 fi
 
 printf '\n'
