@@ -80,6 +80,13 @@ npm audit
   修复 `3a1a964`）；attempt 1 键盘焦点用例偶发 flaky，rerun 后绿（未改 CI 配置）。
 - 干净 clone 启动：由 CI 的 `npm ci`（runner 全新环境 lockfile 安装）+ 全量
   `npm test` 289/289 覆盖 —— **已验证**（即上述 CI 首跑）。
-- 线上 Demo（AC-2 公开 URL 刷新/子路由/资源路径）：**回写项** —— Pages 首次部署
-  发生在 PR #27 合并 push main 之后（`deploy.yml` 触发），届时由 qa 验证回写；
-  合并前本地子路径实测 9/9 已记录于 spec 裁定节「验证记录」。
+- 线上 Demo（AC-2 公开 URL 刷新/子路由/资源路径）：dev 首验已回写 —— PR #27 合并
+  （merge `2eec364`）后 deploy run `50030447046` success，首部署完成；dev 实测 **13/13**
+  （根路径 200 + SPA 导航/子路径刷新、子路由直访 404 + 404.html 壳、子路径资源 25 个
+  全在位、生产 MSW 出数 `mock:true`/`version 0.4.0`、/users 表格 11 行），记录见
+  spec 裁定节「验证记录」；合并前本地子路径实测 9/9 亦记录于同节。
+- 线上 Demo **qa 复验（AC-2 权威补验）：7/7 PASS**（[通过] 评论
+  `01a28398-1a0d-76eb-bf82-3b96dbe66a23`，2026-12-17）——① 刷新/SPA 导航 h1 切换正常；
+  ② 子路由直访 404 + 404.html 壳渲染「用户管理」；③ 同源资源 25/25 越界 0、生产 MSW
+  出数 `mock:true`/`version 0.4.0`、表格 11 行；同轮 `check.sh` ALL PASS、289/289。
+  **回写项已闭环**，AC-2 线上三项全部通过（qa 结论见 issue 线程，reviewer 同帖抽查一致）。

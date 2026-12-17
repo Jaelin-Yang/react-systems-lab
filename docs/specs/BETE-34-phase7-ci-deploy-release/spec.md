@@ -65,7 +65,14 @@
 
 - **CI 首跑（裁定 1a：Chrome headless 实测）**：PR #27 检查 `ci` 绿（run `50010703002` attempt 2，总 3m8s，289/289）。步骤实测：Setup Node ~1s / npm ci 10s / ESLint 5s / TypeScript 4s / **Test 157s**（其中浏览器实测套件 headless Chrome + CDP 32.1s，四视口诊断全过）/ Production build ~1s / Prettier 4s / no-!important <1s。`QA_CHROME_PATH=/usr/bin/google-chrome` 在 runner 预装 Chrome 下验证可用。两次失败记录：① 首个历史 run `50008332582`——`spa-404-fallback` 写死项目 `dist` 导致 code-splitting 测试（`--outDir /tmp/…`）阶段 ENOENT，修复 `3a1a964`（插件经 `configResolved` 随本次构建解析 outDir，回归锁入 AC 白盒）；② attempt 1——`ui-regression` AC-5 键盘焦点用例偶发 flaky（/products 首个 Tab 落 BODY），同 commit 无关、本地与 attempt 2 复跑均过，`gh run rerun --failed` 后绿（未改 CI 配置）。
 - **子路径本地实测（裁定 2a/3a，AC-2 验证记录）**：以 `VITE_BASE=/react-systems-lab/ VITE_ENABLE_MSW=true VITE_API_BASE_URL=/react-systems-lab` 构建，`vite preview`（**preview 进程须同样注入 `VITE_BASE`**，否则 base 回落 `/`、子路径请求落 SPA fallback）+ 真实 headless Chrome 9/9 过：直访/刷新 `/react-systems-lab/users` 渲染用户管理且 pathname 保持子前缀；根路径归位 Dashboard；文档内资源引用（含运行时 modulepreload 绝对 URL，按 pathname 解析）全部落在 `/react-systems-lab/` 下；页面内 `fetch('/react-systems-lab/api/health')` 命中 MSW 返回 `{"code":"OK",…,"version":"0.4.0","mock":true}`（3a 演示口径）；Dashboard 无错误态；Sidebar 导航到商品管理正常。`dist/404.html` 与 `index.html` 一致。
-- **线上公开 URL**：Pages 已启用（build_type=workflow），地址 `https://jaelin-yang.github.io/react-systems-lab/`；`deploy.yml` 触发于 push main，**首次部署发生在 PR #27 合并后**，届时由 qa 验证刷新/子路由/资源路径并回写本节。
+- **线上公开 URL（AC-2 线上三项，dev 实测 2026-12-17）**：Pages 已启用（build_type=workflow），地址 `https://jaelin-yang.github.io/react-systems-lab/`；PR #27 合并（merge `2eec364`）后 deploy run `50030447046` success，首部署完成。dev 以 fetch + headless Chrome（复用 CDP harness，**13/13 PASS**）实测：① 根路径 200 应用壳（生产 HTML 无 `/@vite/client` 调试痕迹），Sidebar SPA 导航到 `/products` 正常，子路径整页刷新后仍渲染；② 直接访问 `/users` 冷导航返回 HTTP 404 + `404.html` 应用壳（GitHub Pages SPA fallback 正确形态，前端路由接管），渲染「用户管理」且 pathname 保持 `/react-systems-lab/` 前缀；③ 运行时同源资源 25 个全部落在 `/react-systems-lab/` 下（外链仅头像 CDN），生产 MSW 演示口径（裁定 3a）出数 `{"code":"OK",…,"version":"0.4.0","mock":true}`、`/users` 表格 11 行非空。**qa 复验（AC-2 权威补验）：已通过（2026-12-17）** —— qa 独立实测线上三项 **7/7 PASS**
+  （[通过] 评论 `01a28398-1a0d-76eb-bf82-3b96dbe66a23`，本 issue 线程）：① 根路径 200 应用壳、
+  Sidebar SPA 导航 h1 切「商品管理」、子路径整页刷新正常；② `/users` 冷导航 404 + 404.html
+  应用壳渲染「用户管理」，pathname 保持子前缀；③ 运行时同源资源 **25/25 越界 0**（curl 亦确认
+  `index-*.js` / `rolldown-runtime` / `index-*.css` 均 200），生产 MSW 出数
+  `{"code":"OK",…,"version":"0.4.0","mock":true}`、`/users` 表格 11 行非空；同轮
+  `check.sh` ALL PASS、`npm test` 289/289。reviewer 同帖抽查一致（轻量 fetch：根 200、
+  `/users` 404+壳、资源前缀、0 处 `/@vite/client`）。**AC-2 线上三项至此闭环**。
 
 ## 提交节奏
 
