@@ -14,6 +14,9 @@ export default defineConfig({
   // T31 裁定 2a：GitHub Pages 部署于子路径 /react-systems-lab/。
   // 默认 '/'（dev 与本地测试走根路径，行为不变）；部署构建注入 VITE_BASE=/react-systems-lab/，
   // 与 .github/workflows/deploy.yml 同源。
+  // 读取口径与本文件其他 env 读取（ANALYZE）统一：一律 process.env（真实进程环境，
+  // 仅 shell / CI 注入）——.env 文件变量不进 process.env，写入 .env 无效。
+  // 改用 loadEnv 可让 .env 中的 VITE_BASE 生效，但属行为变更，BETE-35 项 3 提报待批。
   base: process.env.VITE_BASE ?? '/',
   plugins: [
     react(),

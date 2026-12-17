@@ -7,8 +7,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -93,59 +95,115 @@ test('AC-2/T31: deploy.yml 子路径 + 生产 MSW 演示口径（裁定 2a/3a）
   assert.ok(deploy.includes('run: npm ci'), 'npm ci 安装');
 });
 
-test('AC-2/T31: vite base 默认 /、VITE_BASE 可注入；404.html SPA fallback；ANALYZE 三元不受影响', () => {
-  const vite = read('vite.config.ts');
-  assert.match(
-    vite,
-    /base:\s*process\.env\.VITE_BASE\s*\?\?\s*'\/'/,
-    'base 由 VITE_BASE 驱动、默认根路径',
-  );
-  assert.ok(vite.includes('spa-404-fallback'), 'SPA fallback 插件（GitHub Pages 无服务器重写）');
-  assert.ok(
-    vite.includes('copyFileSync(`${distDir}index.html`, `${distDir}404.html`)'),
-    '构建时 index.html 复制为 404.html',
-  );
-  // CI 首跑回归锁：outDir 随本次构建解析（code-splitting 测试用 --outDir /tmp/…，
-  // 写死项目 dist 在 CI 上 ENOENT —— 测试阶段项目 dist 尚不存在）
-  assert.ok(
-    vite.includes('configResolved') && vite.includes('resolve(config.root, config.build.outDir)'),
-    '404 复制目标应经 configResolved 随实际 build.outDir 解析',
-  );
-  // T24 约束（performance-report.test.mjs 同源）：ANALYZE 三元结构保持
-  assert.match(
-    vite,
-    /process\.env\.ANALYZE\s*\?\s*\[([\s\S]*?)\]\s*:\s*\[\]/,
-    'ANALYZE 可选插件三元结构不得破坏',
-  );
+test('AC-2/T31: vite base 默认 /、VITE_BASE 可注入；404 fallback 与 ANALYZE 门控（行为面）', async () => {
+  // BETE-35 项 5：改用 vite loadConfigFromFile 加载真实配置断言行为，
+  // 不锁源码书写（原 base/ANALYZE/copyFileSync 字符串断言重构即红）。
+  const { loadConfigFromFile } = await import('vite');
+  const configFile = path.join(root, 'vite.config.ts');
+  const load = async () => {
+    const result = await loadConfigFromFile({ command: 'build', mode: 'production' }, configFile);
+    assert.ok(result, 'vite.config.ts 应可加载');
+    return result.config;
+  };
+
+  // base 行为：默认根路径；注入 VITE_BASE 后跟随（与 deploy.yml 注入同源）
+  const hadBase = 'VITE_BASE' in process.env;
+  const prevBase = process.env.VITE_BASE;
+  delete process.env.VITE_BASE;
+  let cfg;
+  try {
+    cfg = await load();
+    assert.equal(cfg.base, '/', '未注入时 base 默认根路径');
+    process.env.VITE_BASE = '/react-systems-lab/';
+    const injected = await load();
+    assert.equal(injected.base, '/react-systems-lab/', 'VITE_BASE 注入生效');
+  } finally {
+    if (hadBase) process.env.VITE_BASE = prevBase;
+    else delete process.env.VITE_BASE;
+  }
+
+  // SPA fallback 插件面：build 期注册，且带 configResolved/closeBundle 钩子；
+  // 用临时目录实测 closeBundle 复制 404.html —— CI 首跑 ENOENT 回归锁
+  // （code-splitting 测试用 --outDir /tmp/…，复制目标必须随实际 outDir 解析）
+  const plugin = cfg.plugins.find((p) => p && p.name === 'spa-404-fallback');
+  assert.ok(plugin, 'SPA fallback 插件（GitHub Pages 无服务器重写）');
+  assert.equal(plugin.apply, 'build', '仅构建期生效');
+  const dist = mkdtempSync(path.join(tmpdir(), 'bete35-404-'));
+  try {
+    writeFileSync(path.join(dist, 'index.html'), '<!doctype html><html></html>');
+    plugin.configResolved({ root: '/', build: { outDir: dist } });
+    plugin.closeBundle();
+    assert.ok(
+      existsSync(path.join(dist, '404.html')),
+      'closeBundle 应把本次构建 outDir 下的 index.html 复制为 404.html',
+    );
+  } finally {
+    rmSync(dist, { recursive: true, force: true });
+  }
+
+  // T24 约束（performance-report.test.mjs 同源）：默认构建零副作用，
+  // 仅 ANALYZE=1 注册 visualizer（行为面，不锁三元书写）
+  const hadAnalyze = 'ANALYZE' in process.env;
+  const prevAnalyze = process.env.ANALYZE;
+  delete process.env.ANALYZE;
+  try {
+    const plain = await load();
+    assert.ok(
+      !plain.plugins.some((p) => p && p.name === 'visualizer'),
+      '默认构建零副作用（不注册 visualizer）',
+    );
+    process.env.ANALYZE = '1';
+    const analyzed = await load();
+    assert.ok(
+      analyzed.plugins.some((p) => p && p.name === 'visualizer'),
+      'ANALYZE=1 应注册 visualizer',
+    );
+  } finally {
+    if (hadAnalyze) process.env.ANALYZE = prevAnalyze;
+    else delete process.env.ANALYZE;
+  }
 });
 
 test('AC-2/T31: 路由 basename 取自 BASE_URL（子路径部署路由归位）', () => {
   const router = read('src/app/router/index.tsx');
   assert.ok(router.includes('import.meta.env.BASE_URL'), 'basename 应取自 BASE_URL');
   assert.ok(router.includes('basename'), 'createBrowserRouter 须传 basename');
-  assert.match(router, /\.replace\(\/\\\/\$/, 'basename 应去尾斜杠');
+  // 尾斜杠归一存在即可，不锁具体正则写法（BETE-35 项 5 抗脆化）
+  assert.ok(router.includes('.replace('), 'basename 应做尾斜杠归一');
 });
 
 test('AC-2/T31: 生产 MSW 演示口径 3a — 三处早退条件一致，worker/探测随部署前缀', () => {
-  const cond = "import.meta.env?.DEV && import.meta.env?.VITE_ENABLE_MSW !== 'true'";
+  // BETE-35 项 5：从各文件抽取早退条件再互相对齐（语义锚点），
+  // 不锁整行原文——重排/换行/注释挪动不致误红。
   const files = {
     'src/mocks/start.ts': read('src/mocks/start.ts'),
     'src/app/providers/initMsw.ts': read('src/app/providers/initMsw.ts'),
     'src/api/mswGate.ts': read('src/api/mswGate.ts'),
   };
-  for (const [name, src] of Object.entries(files)) {
-    assert.ok(src.includes(cond), `${name} 早退条件须与裁定 3a 一致`);
+  const extract = (src, name) => {
+    const m = src.match(/if\s*\(\s*!((?:[^()])+)\s*\)\s*(?:return\b|releaseGate\(\))/);
+    assert.ok(m, `${name} 应含「非 dev 且未显式开启」早退分支`);
+    return m[1].replace(/\s+/g, ' ').trim();
+  };
+  const conds = Object.entries(files).map(([name, src]) => [name, extract(src, name)]);
+  const [, first] = conds[0];
+  for (const [name, cond] of conds) {
+    assert.equal(cond, first, `${name} 早退条件须与其他两处一致（裁定 3a）`);
   }
+  assert.match(first, /import\.meta\.env\?\.DEV/, '早退须以 DEV 为门');
+  assert.match(first, /VITE_ENABLE_MSW\s*!==\s*'true'/, '未显式开启的生产须早退（裁定 3a）');
+
   const start = files['src/mocks/start.ts'];
   assert.ok(
     start.includes("import.meta.env?.VITE_ENABLE_MSW === 'false'"),
     '显式 false 在任何环境一律关闭（既有分支保留）',
   );
+  assert.ok(start.includes('mockServiceWorker.js'), 'worker 文件名');
   assert.ok(
-    start.includes('serviceWorker: { url: `${import.meta.env?.BASE_URL'),
+    start.includes('serviceWorker') && start.includes('BASE_URL'),
     'worker URL 随 BASE_URL（子路径 SW scope）',
   );
-  assert.ok(start.includes('apiBase'), '探测请求随 VITE_API_BASE_URL 对齐子路径');
+  assert.ok(start.includes('VITE_API_BASE_URL'), '探测请求随 VITE_API_BASE_URL 对齐子路径');
 });
 
 test('AC-3/T32: README 含 L1 全项 — Demo 链接、五页截图、架构概览、核心文档链接', () => {
@@ -183,10 +241,11 @@ test('AC-3/T32: README 含 L1 全项 — Demo 链接、五页截图、架构概�
 
 test('AC-3/T32: README 数字与口径无过期内容（基线实测、生产 MSW 口径与裁定 3a 一致）', () => {
   const readme = read('README.md');
-  assert.ok(!readme.includes('246'), '过期测试基线 246 应已修正');
+  // BETE-35 项 5：只锁「基线标注」这一处过期内容，README 其他位置出现 246 不误红
+  assert.ok(!/当前基线\s*246/.test(readme), '过期测试基线 246 应已修正');
   const match = readme.match(/当前基线 (\d+) 项/);
   assert.ok(match, 'README 应标注实测测试基线');
-  assert.ok(Number(match[1]) >= 283, `基线标注（${match?.[1]}）不应低于当前实测 283`);
+  assert.ok(Number(match[1]) >= 289, `基线标注（${match?.[1]}）不应低于当前实测 289`);
   // Mock 生产口径（裁定 3a）：旧说法「生产构建不含启动分支」已废止
   assert.ok(!readme.includes('生产构建不含启动分支'), '过期的生产 Mock 口径应已更新');
   assert.ok(readme.includes('VITE_ENABLE_MSW=true'), 'README 应说明生产演示开关');
