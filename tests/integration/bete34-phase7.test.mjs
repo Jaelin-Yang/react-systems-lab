@@ -105,6 +105,12 @@ test('AC-2/T31: vite base 默认 /、VITE_BASE 可注入；404.html SPA fallback
     vite.includes('copyFileSync(`${distDir}index.html`, `${distDir}404.html`)'),
     '构建时 index.html 复制为 404.html',
   );
+  // CI 首跑回归锁：outDir 随本次构建解析（code-splitting 测试用 --outDir /tmp/…，
+  // 写死项目 dist 在 CI 上 ENOENT —— 测试阶段项目 dist 尚不存在）
+  assert.ok(
+    vite.includes('configResolved') && vite.includes('resolve(config.root, config.build.outDir)'),
+    '404 复制目标应经 configResolved 随实际 build.outDir 解析',
+  );
   // T24 约束（performance-report.test.mjs 同源）：ANALYZE 三元结构保持
   assert.match(
     vite,
