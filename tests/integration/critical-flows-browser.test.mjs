@@ -150,53 +150,88 @@ async function step(name, fn) {
 /**
  * 真实鼠标点击元素中心（CDP Input 事件，非 JS .click()）。
  * 轮询直到目标可点且坐标稳定（防入场动画/退场遮罩导致误点，同 users-browser）。
+ *
+ * 反 flaky（BETE-33 打回，AC-3）：弹窗入场动画的 transform 可能在坐标采样之后、
+ * press/release 派发期间才落位（负载下 rAF 停顿会拉长采样到的「动画前全尺寸」窗口）——
+ * press 命中按钮、release 命中弹窗容器时，Chrome 把 click 派给最近公共祖先
+ * （无处理器），表现为「提交后弹窗不关」且无报错。故派发前装 click 探针：
+ * 仅当 click 真正落在目标自身或其子节点上才返回；落在祖先或未触发则重采样重试，
+ * 有限次仍不命中才断言失败。目标在点击后消失（如提交成功关窗）视为已生效。
+ * 探针只验证落点、不验证业务结果——应用层问题仍由后续 waitFor 断言暴露。
  */
 async function clickElement(finderJs) {
-  const pos = await session.evaluate(`(async () => {
-    const find = ${finderJs};
-    let prev = null;
-    for (let i = 0; i < 60; i += 1) {
-      const el = find();
-      if (el) {
-        el.scrollIntoView({ block: 'center', inline: 'nearest' });
-        const r = el.getBoundingClientRect();
-        const x = r.left + r.width / 2;
-        const y = r.top + r.height / 2;
-        if (x >= 0 && x <= window.innerWidth && y >= 0 && y <= window.innerHeight) {
-          const hit = document.elementFromPoint(x, y);
-          if (hit && (el.contains(hit) || hit.contains(el))) {
-            const key = x.toFixed(1) + ',' + y.toFixed(1);
-            if (prev === key) return { x, y };
-            prev = key;
+  const MAX_ATTEMPTS = 5;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const pos = await session.evaluate(`(async () => {
+      const find = ${finderJs};
+      let prev = null;
+      for (let i = 0; i < 60; i += 1) {
+        const el = find();
+        if (el) {
+          el.scrollIntoView({ block: 'center', inline: 'nearest' });
+          const r = el.getBoundingClientRect();
+          const x = r.left + r.width / 2;
+          const y = r.top + r.height / 2;
+          if (x >= 0 && x <= window.innerWidth && y >= 0 && y <= window.innerHeight) {
+            const hit = document.elementFromPoint(x, y);
+            if (hit && (el.contains(hit) || hit.contains(el))) {
+              const key = x.toFixed(1) + ',' + y.toFixed(1);
+              if (prev === key) return { x, y };
+              prev = key;
+            } else {
+              prev = null;
+            }
           } else {
             prev = null;
           }
         } else {
           prev = null;
         }
-      } else {
-        prev = null;
+        await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    return null;
-  })()`);
-  assert.ok(pos, `待点击元素不存在、未进入视口或被遮挡：${finderJs}`);
-  await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pos.x, y: pos.y });
-  await session.send('Input.dispatchMouseEvent', {
-    type: 'mousePressed',
-    x: pos.x,
-    y: pos.y,
-    button: 'left',
-    clickCount: 1,
-  });
-  await session.send('Input.dispatchMouseEvent', {
-    type: 'mouseReleased',
-    x: pos.x,
-    y: pos.y,
-    button: 'left',
-    clickCount: 1,
-  });
+      return null;
+    })()`);
+    assert.ok(pos, `待点击元素不存在、未进入视口或被遮挡：${finderJs}`);
+    // click 探针：document 捕获阶段记录真实落到 DOM 上的 click 目标。
+    await session.evaluate(`(() => {
+      if (typeof window.__clickProbeOff === 'function') window.__clickProbeOff();
+      window.__clickProbe = [];
+      const on = (e) => {
+        if (e.target instanceof Element) window.__clickProbe.push(e.target);
+      };
+      document.addEventListener('click', on, { capture: true });
+      window.__clickProbeOff = () => document.removeEventListener('click', on, { capture: true });
+    })()`);
+    await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pos.x, y: pos.y });
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: pos.x,
+      y: pos.y,
+      button: 'left',
+      clickCount: 1,
+    });
+    await session.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: pos.x,
+      y: pos.y,
+      button: 'left',
+      clickCount: 1,
+    });
+    const landed = await session.evaluate(`(() => {
+      const hits = window.__clickProbe ?? [];
+      if (typeof window.__clickProbeOff === 'function') window.__clickProbeOff();
+      window.__clickProbeOff = undefined;
+      window.__clickProbe = [];
+      const el = (${finderJs})();
+      if (!el) return hits.length > 0; // 点击后目标已消失（如提交成功关窗）→ 已生效
+      // 严格命中：必须落在目标自身或其子节点；落在祖先（弹窗容器）即为丢点击
+      return hits.some((t) => t === el || el.contains(t));
+    })()`);
+    if (landed) return;
+  }
+  assert.fail(
+    `点击未命中目标（连续 ${MAX_ATTEMPTS} 次 click 落点不在元素上，疑似动画竞态）：${finderJs}`,
+  );
 }
 
 /** Shell 主导航链接定位（SPA 内导航，不整页刷新）。 */
