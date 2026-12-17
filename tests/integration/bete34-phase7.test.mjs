@@ -181,7 +181,7 @@ test('AC-2/T31: 生产 MSW 演示口径 3a — 三处早退条件一致，worker
     'src/api/mswGate.ts': read('src/api/mswGate.ts'),
   };
   const extract = (src, name) => {
-    const m = src.match(/if\s*\(\s*!((?:[^()])+)\s*\)\s*(?:return\b|releaseGate\(\))/);
+    const m = src.match(/if\s*\(\s*!([^()]+)\s*\)\s*(?:return\b|releaseGate\(\))/);
     assert.ok(m, `${name} 应含「非 dev 且未显式开启」早退分支`);
     return m[1].replace(/\s+/g, ' ').trim();
   };
@@ -245,7 +245,7 @@ test('AC-3/T32: README 数字与口径无过期内容（基线实测、生产 MS
   assert.ok(!/当前基线\s*246/.test(readme), '过期测试基线 246 应已修正');
   const match = readme.match(/当前基线 (\d+) 项/);
   assert.ok(match, 'README 应标注实测测试基线');
-  assert.ok(Number(match[1]) >= 289, `基线标注（${match?.[1]}）不应低于当前实测 289`);
+  assert.ok(Number(match[1]) >= 299, `基线标注（${match?.[1]}）不应低于当前实测 299`);
   // Mock 生产口径（裁定 3a）：旧说法「生产构建不含启动分支」已废止
   assert.ok(!readme.includes('生产构建不含启动分支'), '过期的生产 Mock 口径应已更新');
   assert.ok(readme.includes('VITE_ENABLE_MSW=true'), 'README 应说明生产演示开关');
